@@ -1667,6 +1667,8 @@ a.tcard:focus-visible { outline: 3px solid var(--lime); outline-offset: 4px; }
 .kit-card { display: grid; grid-template-columns: 56px 1fr; gap: 12px; align-items: center; }
 .kit-card p { margin: 0; }
 .kit-card-pic { width: 56px; aspect-ratio: 63 / 88; object-fit: contain; border-radius: 4px; }
+/* Um selado no kit: a foto do produto, quadrada. */
+.kit-sealed-pic { aspect-ratio: 1; }
 .kit-card-name a { color: var(--ink); font-weight: 600; }
 .kit-card-meta, .kit-card-alone { font-size: 0.8rem; color: var(--ink-soft); }
 .kit-detail .kit-shot .kit-fan .card-pic { width: 40%; }

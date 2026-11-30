@@ -2373,7 +2373,7 @@
 		);
 	}
 
-	const itemText = (item) => (item.kind === 'kit' ? `Kit ${item.name} (${kitCards(item.items.length)}: ${item.items.map((one) => one.name).join(', ')}) · ${brl(item.price)}` : singleText(item));
+	const itemText = (item) => (item.kind === 'kit' ? `Kit ${item.name} (${kitCount(item.items)}: ${item.items.map((one) => one.name).join(', ')}) · ${brl(item.price)}` : singleText(item));
 
 	const singleText = (item) => `${item.name} (${[item.setName, item.number ? `nº ${item.number}` : null, languageName(item.language)].filter(Boolean).join(', ')}) · ${brl(item.price)}`;
 
@@ -2749,7 +2749,7 @@
 					el('div', {class: 'cart-body'},
 						el('p', {class: 'cart-name'}, el('a', {href: item.kind === 'kit' ? kitHref(item) : item.kind === 'sealed' ? `selado.html?id=${encodeURIComponent(item.productId)}` : `carta.html?c=${encodeURIComponent(item.cardId)}&l=${encodeURIComponent(item.language)}${item.finish ? `&a=${encodeURIComponent(item.finish)}` : ''}`}, item.kind === 'kit' ? `Kit ${item.name}` : item.name)),
 						el('p', {class: 'cart-meta'}, item.kind === 'kit'
-							? `${kitCards(item.ids.length)}: ${item.items.map((one) => [one.name, one.condition].filter(Boolean).join(', ')).join(' · ')}`
+							? `${kitCount(item.items)}: ${item.items.map((one) => [one.name, one.condition].filter(Boolean).join(', ')).join(' · ')}`
 							: withFinishHelp([item.setName, item.number ? `nº ${item.number}` : null, languageName(item.language), conditionPart(item.condition)], finishWords(item.finish, item.cardId, {normal: true}))),
 						off ? el('p', {class: `cart-warn cart-warn-${status}`}, el('strong', null, (item.kind === 'kit' ? KIT_NOTICES : NOTICES)[status][0]), ` ${(item.kind === 'kit' ? KIT_NOTICES : NOTICES)[status][1]}`) : null,
 						off ? offerLine(item) : null,
@@ -3401,6 +3401,9 @@
 	// as cartas disponíveis, cada um com o preço que o servidor calcula. As
 	// cartas do kit continuam à venda uma a uma: quem fechar o pedido
 	// primeiro leva, e o kit some enquanto uma delas estiver reservada.
+	// Desde 2026-11-30 (Eric) um kit também leva selados, uma unidade de
+	// cada, junto das cartas ou sozinhos: o item diz kind 'sealed', e card_id
+	// é o ID do produto, para o link de selado.html.
 
 	async function readKits() {
 		const rows = await rpc('store_bundles');
@@ -3415,6 +3418,7 @@
 				finish: item.finish ? finishName(item.finish) : null,
 				id: item.listing_id,
 				imagePath: item.image_path || null,
+				kind: item.kind === 'sealed' ? 'sealed' : 'single',
 				language: item.language || '',
 				name: item.name,
 				number: item.number || null,
@@ -3446,12 +3450,22 @@
 
 	const kitCards = (n) => (n === 1 ? '1 carta' : `${n} cartas`);
 
+	// Os itens de um kit contados: "3 cartas" quando só tem cartas, e
+	// "3 itens" quando leva selados.
+	const onlyCards = (items) => items.every((item) => item.kind !== 'sealed');
+	const kitCount = (items) => (onlyCards(items) ? kitCards(items.length) : items.length === 1 ? '1 item' : `${items.length} itens`);
+
+	// O link de um item do kit: a página do selado, ou a da carta.
+	const kitItemHref = (item) => (item.kind === 'sealed'
+		? `selado.html?id=${encodeURIComponent(item.cardId)}`
+		: `carta.html?c=${encodeURIComponent(item.cardId)}&l=${encodeURIComponent(item.language)}${item.finish ? `&a=${encodeURIComponent(item.finish)}` : ''}`);
+
 	// O kit no carrinho: uma linha só, com as cópias que ele leva.
 	const kitItem = (kit) => ({
 		id: kit.id,
 		ids: kit.items.map((item) => item.id),
 		imagePath: (kit.items.find((item) => item.imagePath) || {}).imagePath || null,
-		items: kit.items.map(({condition, finish, language, name, number, setName}) => ({condition, finish, language, name, number, setName})),
+		items: kit.items.map(({condition, finish, kind, language, name, number, setName}) => ({condition, finish, kind, language, name, number, setName})),
 		kind: 'kit',
 		name: kit.name,
 		price: kit.price,
@@ -3537,7 +3551,7 @@
 
 			if (kit.items.some((item) => !live.has(item.id))) {
 				draw();
-				toast('Uma carta do kit acabou de ser reservada por outra pessoa.');
+				toast(onlyCards(kit.items) ? 'Uma carta do kit acabou de ser reservada por outra pessoa.' : 'Um item do kit acabou de ser reservado por outra pessoa.');
 				refreshNow();
 
 				return;
@@ -3575,12 +3589,12 @@
 		return el('article', {class: 'product card-item kit-item'},
 			kitShot(kit),
 			el('div', {class: 'meta'},
-				el('span', {class: 'kind'}, `Kit · ${kitCards(kit.items.length)}`),
+				el('span', {class: 'kind'}, `Kit · ${kitCount(kit.items)}`),
 				el('h3', null, el('a', {href: kitHref(kit)}, kit.name)),
 				el('p', {class: 'card-set'}, kit.items.map((item) => item.name).join(' · ')),
 				kitPrice(kit),
 				el('div', {class: 'card-foot'},
-					el('p', {class: 'card-count'}, kit.sum > kit.price ? `Economize ${brl(Math.round((kit.sum - kit.price) * 100) / 100)}` : 'Cartas vendidas juntas'),
+					el('p', {class: 'card-count'}, kit.sum > kit.price ? `Economize ${brl(Math.round((kit.sum - kit.price) * 100) / 100)}` : onlyCards(kit.items) ? 'Cartas vendidas juntas' : 'Itens vendidos juntos'),
 					kitAdd(kit)
 				)
 			)
@@ -3630,7 +3644,7 @@
 
 		if (!kit) {
 			root.replaceChildren(
-				message('Este kit não está mais à venda: uma das cartas dele foi vendida ou reservada. As cartas que sobraram podem estar à venda uma a uma.'),
+				message('Este kit não está mais à venda: um dos itens dele foi vendido ou reservado. Os itens que sobraram podem estar à venda um a um.'),
 				el('a', {class: 'btn btn-navy', href: 'avulsas.html'}, 'Ver as cartas à venda')
 			);
 			document.title = 'Kit indisponível | HOTARU';
@@ -3642,24 +3656,26 @@
 		setCrumb(kit.name);
 
 		const status = el('p', {'aria-live': 'polite', class: 'buy-status', role: 'status'});
-		const cards = el('ul', {class: 'kit-cards'}, kit.items.map((item) => el('li', {class: 'kit-card'},
-			item.imagePath ? withFallback(el('img', {alt: '', class: 'kit-card-pic', loading: 'lazy', src: pictureUrl(item.imagePath)})) : el('span', {'aria-hidden': 'true', class: 'kit-card-pic cart-pic-none'}),
+		const cards = el('ul', {class: 'kit-cards'}, kit.items.map((item) => el('li', {class: item.kind === 'sealed' ? 'kit-card kit-sealed' : 'kit-card'},
+			item.imagePath ? withFallback(el('img', {alt: '', class: item.kind === 'sealed' ? 'kit-card-pic kit-sealed-pic' : 'kit-card-pic', loading: 'lazy', src: pictureUrl(item.imagePath)})) : el('span', {'aria-hidden': 'true', class: 'kit-card-pic cart-pic-none'}),
 			el('div', null,
-				el('p', {class: 'kit-card-name'}, el('a', {href: `carta.html?c=${encodeURIComponent(item.cardId)}&l=${encodeURIComponent(item.language)}${item.finish ? `&a=${encodeURIComponent(item.finish)}` : ''}`}, item.name)),
-				el('p', {class: 'kit-card-meta'}, withFinishHelp([item.setName, item.number ? `nº ${item.number}` : null, languageName(item.language), conditionPart(item.condition)], finishWords(item.finish, item.cardId))),
-				el('p', {class: 'kit-card-alone'}, `Separada: ${brl(item.price)}`)))));
+				el('p', {class: 'kit-card-name'}, el('a', {href: kitItemHref(item)}, item.name)),
+				item.kind === 'sealed'
+					? el('p', {class: 'kit-card-meta'}, ['Selado', item.setName, item.language ? languageName(item.language) : null].filter(Boolean).join(' · '))
+					: el('p', {class: 'kit-card-meta'}, withFinishHelp([item.setName, item.number ? `nº ${item.number}` : null, languageName(item.language), conditionPart(item.condition)], finishWords(item.finish, item.cardId))),
+				el('p', {class: 'kit-card-alone'}, `${item.kind === 'sealed' ? 'Separado' : 'Separada'}: ${brl(item.price)}`)))));
 
 		root.replaceChildren(el('div', {class: 'card-detail kit-detail'},
 			kitShot(kit, {link: false}),
 			el('div', {class: 'card-info'},
-				el('p', {class: 'eyebrow'}, `Kit · ${kitCards(kit.items.length)}`),
+				el('p', {class: 'eyebrow'}, `Kit · ${kitCount(kit.items)}`),
 				el('h1', null, kit.name),
 				kitPrice(kit),
-				el('p', {class: 'kit-saving'}, kit.sum > kit.price ? `Separadas, as cartas custam ${brl(kit.sum)}: no kit, você economiza ${brl(Math.round((kit.sum - kit.price) * 100) / 100)}.` : `Separadas, as cartas custam ${brl(kit.sum)}.`),
+				el('p', {class: 'kit-saving'}, `${onlyCards(kit.items) ? 'Separadas, as cartas custam' : 'Separados, os itens custam'} ${brl(kit.sum)}${kit.sum > kit.price ? `: no kit, você economiza ${brl(Math.round((kit.sum - kit.price) * 100) / 100)}` : ''}.`),
 				el('div', {class: 'buy-box'}, el('div', {class: 'buy-line'}, el('div', {class: 'buy-actions'}, kitAdd(kit, status))), status),
 				kit.description ? el('div', {class: 'sealed-description'}, richText(kit.description)) : null,
 				cards,
-				el('p', {class: 'card-how'}, 'O carrinho não reserva o kit, e cada carta dele também está à venda sozinha: vale quem fechar o pedido primeiro. ', el('a', {href: 'pedido.html'}, 'Como funciona'), '.'),
+				el('p', {class: 'card-how'}, onlyCards(kit.items) ? 'O carrinho não reserva o kit, e cada carta dele também está à venda sozinha: vale quem fechar o pedido primeiro. ' : 'O carrinho não reserva o kit, e cada item dele também está à venda sozinho: vale quem fechar o pedido primeiro. ', el('a', {href: 'pedido.html'}, 'Como funciona'), '.'),
 				el('a', {class: 'card-back', href: 'avulsas.html'}, '← Todas as cartas')
 			)
 		));
