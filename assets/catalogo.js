@@ -2454,6 +2454,14 @@
 	// A linha da entrega de um pedido com endereço, ou null na retirada.
 	const deliveryText = (order) => (order.delivery === 'address' ? `Entrega no seu endereço: ${order.deliveryFee > 0 ? brl(order.deliveryFee) : 'grátis'}, já no total.` : null);
 
+	// O que acontece depois do Pix: na retirada, o Eric combina a entrega pelo
+	// telefone; num pedido com endereço, as cartas vão para o endereço e a
+	// loja avisa antes de sair.
+	const afterPayText = (order) =>
+		(order.delivery === 'address'
+			? 'Depois de pagar, é só aguardar: o Eric confere o pagamento. As cartas vão ser entregues no endereço que você informou. Antes de sair para a entrega, a gente avisa você pelo telefone que você deixou.'
+			: 'Depois de pagar, é só aguardar: o Eric confere o pagamento e combina a entrega com você pelo telefone que você deixou.') + ' Sem pagamento até o prazo, o pedido é cancelado e as cartas voltam para o catálogo.';
+
 	// O pedido fechado: o código, o total, o prazo e o Pix.
 	function confirmation(order) {
 		return el('div', {class: 'order-done'},
@@ -2465,7 +2473,7 @@
 			el('p', null, `Pague com Pix até ${when(order.reservedUntil)}. Até lá, as cartas ficam reservadas para você.`),
 			pixBlock(order),
 			receiptBox(order),
-			el('p', null, 'Depois de pagar, é só aguardar: o Eric confere o pagamento e combina a entrega com você pelo telefone que você deixou. Sem pagamento até o prazo, o pedido é cancelado e as cartas voltam para o catálogo.'),
+			el('p', {class: 'order-after'}, afterPayText(order)),
 			el('ul', {class: 'order-items'}, (order.items || []).map((item) => el('li', null, itemText(item)))),
 			linkBlock(order),
 			el('div', {class: 'order-next'},
@@ -3324,6 +3332,9 @@
 		paid: 'Pagamento confirmado. O Eric vai combinar a entrega com você.',
 	};
 
+	// Num pedido com endereço, o pago diz para onde vão as cartas.
+	const PAID_ADDRESS_TEXT = 'Pagamento confirmado. As cartas vão ser entregues no endereço que você informou, e a gente avisa você antes de sair para a entrega.';
+
 	function leftText(iso) {
 		const minutes = Math.ceil((Date.parse(iso) - Date.now()) / 60000);
 
@@ -3379,7 +3390,7 @@
 
 	function mineCard(order) {
 		const open = order.status === 'pending' && Date.parse(order.reservedUntil) > Date.now();
-		const state = open ? `Aguardando pagamento · ${leftText(order.reservedUntil)}` : STATUS_TEXT[order.status] || STATUS_TEXT.expired;
+		const state = open ? `Aguardando pagamento · ${leftText(order.reservedUntil)}` : (order.status === 'paid' && order.delivery === 'address' ? PAID_ADDRESS_TEXT : STATUS_TEXT[order.status]) || STATUS_TEXT.expired;
 
 		return el('article', {class: `mine-order mine-${open ? 'pending' : order.status}`, id: `mine-${order.code}`},
 			el('div', {class: 'mine-head'},
