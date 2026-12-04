@@ -24,6 +24,14 @@
 // posts vão para blog/<post>/ no mesmo bucket. O editor também aceita
 // Markdown (assets/blog-markdown.js): atalhos ao digitar, texto colado e um
 // modo de escrever em Markdown puro.
+//
+// A aba Entrega (Eric, 2026-12-03; plano do card tracker, plans/hotaru-
+// delivery-plan.md) cadastra os bairros onde a loja entrega, cada um com a
+// zona e a taxa, liga, desliga e ordena; e guarda o aviso dos dias de
+// entrega e o valor a partir do qual a entrega é grátis. Fica aqui porque é
+// aqui que o Eric já mexe no que a loja mostra (selados, destaques, blog);
+// o Shop do tracker cuida das cartas e dos pedidos. Sem bairro ligado, o
+// carrinho não oferece entrega.
 
 import {deltaToMarkdown, looksLikeMarkdown, markdownToDelta, readMarkdownFile} from './blog-markdown.js';
 import {YT_EMBED, blogPhotoUrl, isBlogPath, plainText, postDate, renderPost, youtubeId} from './blog-render.js';
@@ -338,6 +346,196 @@ function productForm(product, {onDone}) {
 	return form;
 }
 
+// ------------------------------------------------------------ delivery
+
+// 8, 8,00, 1.000,00, ou 0 (grátis): a taxa em centavos, ou null.
+function readFee(text) {
+	const typed = String(text || '').replace(/\s/g, '').replace(/^R\$/i, '');
+
+	if (/^0+([.,]0{1,2})?$/.test(typed)) {
+		return 0;
+	}
+
+	const value = readPrice(typed);
+
+	return value === null ? null : Math.round(value * 100);
+}
+
+const feeText = (cents) => (cents > 0 ? brl(cents / 100) : 'grátis');
+
+function deliveryProblem(error) {
+	return error.code === '42501'
+		? 'Esta conta não é a dona da loja. Toque em Sair e entre com a conta do Eric.'
+		: error.code === 'PGRST202'
+			? 'A entrega ainda não está no banco: rode supabase/store-hardening.sql (versão 7) do card tracker no Supabase.'
+			: `Não foi possível. ${error.message}`;
+}
+
+// O formulário de um bairro: novo (zone null) ou um que já existe.
+function zoneForm(zone, {onDone}) {
+	const bairro = el('input', {id: 'zone-bairro', maxlength: 60, required: true, type: 'text', value: zone ? zone.bairro : ''});
+	const label = el('input', {id: 'zone-zone', maxlength: 30, required: true, type: 'text', value: zone ? zone.zone : ''});
+	const fee = el('input', {id: 'zone-fee', inputmode: 'decimal', required: true, type: 'text', value: zone ? (zone.fee_cents > 0 ? priceText(zone.fee_cents / 100) : '0') : ''});
+	const status = el('p', {class: 'admin-note', role: 'status'});
+	const save = el('button', {class: 'btn btn-gold', id: 'zone-save', type: 'submit'}, 'Salvar');
+	const form = el('form', {class: 'admin-form', novalidate: true},
+		el('h2', null, zone ? `Editar ${zone.bairro}` : 'Novo bairro'),
+		el('label', {for: 'zone-bairro'}, 'Bairro'), bairro,
+		el('label', {for: 'zone-zone'}, 'Zona (por exemplo, Zona 1)'), label,
+		el('label', {for: 'zone-fee'}, 'Taxa de entrega (R$; 0 para grátis)'), fee,
+		status,
+		el('div', {class: 'admin-actions'},
+			save,
+			el('button', {class: 'btn btn-navy', onclick: () => onDone(''), type: 'button'}, 'Voltar')
+		)
+	);
+
+	form.addEventListener('submit', async (event) => {
+		event.preventDefault();
+
+		const cents = readFee(fee.value);
+
+		if (!bairro.value.trim() || !label.value.trim()) {
+			status.textContent = 'Escreva o bairro e a zona.';
+
+			return;
+		}
+
+		if (cents === null) {
+			status.textContent = 'Escreva a taxa em reais, como 8,00, ou 0 para grátis.';
+
+			return;
+		}
+
+		save.disabled = true;
+
+		const {data, error} = await client.rpc('save_delivery_zone', {zone: {active: zone ? zone.active : true, bairro: bairro.value.trim(), fee_cents: cents, id: zone ? zone.id : null, zone: label.value.trim()}});
+
+		save.disabled = false;
+
+		if (error) {
+			status.textContent = deliveryProblem(error);
+
+			return;
+		}
+
+		onDone(`${data.bairro}: salvo.`);
+	});
+
+	return form;
+}
+
+function zoneRow(zone, {first, last, onEdit, onMove, onToggle, onDelete}) {
+	return el('li', {class: `admin-product admin-zone${zone.active ? '' : ' admin-inactive'}`, id: `admin-zone-${zone.id}`},
+		el('div', {class: 'admin-product-body'},
+			el('p', {class: 'admin-product-name'}, zone.bairro),
+			el('p', {class: 'admin-product-meta'}, `${zone.zone} · ${feeText(zone.fee_cents)}${zone.active ? '' : ' · desligado'}`)
+		),
+		el('div', {class: 'admin-zone-actions'},
+			el('button', {'aria-label': `Subir ${zone.bairro}`, class: 'btn btn-navy', disabled: first, onclick: () => onMove(-1), type: 'button'}, '↑'),
+			el('button', {'aria-label': `Descer ${zone.bairro}`, class: 'btn btn-navy', disabled: last, onclick: () => onMove(1), type: 'button'}, '↓'),
+			el('button', {class: 'btn btn-navy', onclick: onEdit, type: 'button'}, 'Editar'),
+			el('button', {class: 'btn btn-navy', onclick: onToggle, type: 'button'}, zone.active ? 'Desligar' : 'Ligar'),
+			el('button', {class: 'btn btn-navy', onclick: onDelete, type: 'button'}, 'Excluir')
+		)
+	);
+}
+
+async function showDelivery(notice = '') {
+	root.replaceChildren(tabs('entrega'), message('Carregando a entrega…'));
+
+	const {data, error} = await client.rpc('store_delivery_admin');
+
+	if (error) {
+		root.replaceChildren(tabs('entrega'), message(deliveryProblem(error)));
+
+		return;
+	}
+
+	const zones = Array.isArray(data && data.zones) ? data.zones : [];
+	const again = (text) => showDelivery(text);
+	const fail = (err) => again(deliveryProblem(err));
+	const edit = (zone) => {
+		root.replaceChildren(tabs('entrega'), zoneForm(zone, {onDone: again}));
+		window.scrollTo(0, 0);
+	};
+	const move = async (index, step) => {
+		const ids = zones.map((zone) => zone.id);
+		const [one] = ids.splice(index, 1);
+
+		ids.splice(index + step, 0, one);
+
+		const {error: moveError} = await client.rpc('reorder_delivery_zones', {ids});
+
+		return moveError ? fail(moveError) : again('');
+	};
+	const toggle = async (zone) => {
+		const {error: saveError} = await client.rpc('save_delivery_zone', {zone: {...zone, active: !zone.active}});
+
+		return saveError ? fail(saveError) : again(`${zone.bairro}: ${zone.active ? 'desligado' : 'ligado'}.`);
+	};
+	const remove = async (zone) => {
+		if (!window.confirm(`Excluir ${zone.bairro}? Os pedidos já feitos não mudam.`)) {
+			return;
+		}
+
+		const {error: deleteError} = await client.rpc('delete_delivery_zone', {zone_id: zone.id});
+
+		return deleteError ? fail(deleteError) : again(`${zone.bairro}: excluído.`);
+	};
+
+	const note = el('textarea', {id: 'delivery-note', maxlength: 300, rows: 2}, data.note || '');
+	const freeAbove = el('input', {id: 'delivery-free', inputmode: 'decimal', type: 'text', value: data.free_above_cents ? priceText(data.free_above_cents / 100) : ''});
+	const settingsStatus = el('p', {class: 'admin-note', role: 'status'});
+	const settings = el('form', {class: 'admin-form', novalidate: true},
+		el('h2', null, 'Aviso e entrega grátis'),
+		el('label', {for: 'delivery-note'}, 'Dias e horários de entrega (aparece no carrinho)'), note,
+		el('label', {for: 'delivery-free'}, 'Entrega grátis a partir de (R$ em itens; vazio para nunca)'), freeAbove,
+		settingsStatus,
+		el('div', {class: 'admin-actions'}, el('button', {class: 'btn btn-gold', id: 'delivery-settings-save', type: 'submit'}, 'Salvar aviso'))
+	);
+
+	settings.addEventListener('submit', async (event) => {
+		event.preventDefault();
+
+		const typed = freeAbove.value.trim();
+		const value = typed ? readPrice(typed) : null;
+
+		if (typed && value === null) {
+			settingsStatus.textContent = 'Escreva o valor em reais, como 100,00, ou deixe vazio.';
+
+			return;
+		}
+
+		const {error: saveError} = await client.rpc('save_delivery_settings', {settings: {free_above_cents: value === null ? null : Math.round(value * 100), note: note.value.trim() || null}});
+
+		return saveError ? (settingsStatus.textContent = deliveryProblem(saveError)) : again('Aviso salvo.');
+	});
+
+	const active = zones.filter((zone) => zone.active).length;
+
+	root.replaceChildren(
+		tabs('entrega'),
+		notice ? message(notice, 'admin-done') : '',
+		el('div', {class: 'admin-head'},
+			el('h2', null, zones.length ? `Bairros (${active} ligados de ${zones.length})` : 'Bairros'),
+			el('button', {class: 'btn btn-gold', id: 'admin-zone-new', onclick: () => edit(null), type: 'button'}, 'Novo bairro')
+		),
+		message(active ? 'O carrinho oferece entrega nos bairros ligados, na ordem daqui.' : 'Nenhum bairro ligado: o carrinho não oferece entrega, só a retirada em mãos.'),
+		zones.length
+			? el('ul', {class: 'admin-list'}, zones.map((zone, index) => zoneRow(zone, {
+				first: index === 0,
+				last: index === zones.length - 1,
+				onDelete: () => remove(zone),
+				onEdit: () => edit(zone),
+				onMove: (step) => move(index, step),
+				onToggle: () => toggle(zone),
+			})))
+			: '',
+		settings
+	);
+}
+
 // --------------------------------------------------------------- list
 
 function productRow(product, {onEdit}) {
@@ -408,7 +606,8 @@ function tabs(current, canLeave = () => true) {
 	return el('nav', {'aria-label': 'Administração', class: 'admin-tabs'},
 		tab('selados', 'Selados', () => showList()),
 		tab('destaques', 'Destaques', () => showFeatured()),
-		tab('blog', 'Blog', () => showPosts())
+		tab('blog', 'Blog', () => showPosts()),
+		tab('entrega', 'Entrega', () => showDelivery())
 	);
 }
 
