@@ -2863,9 +2863,11 @@
 			const zone = chosenZone();
 			const fee = deliveryFee(zone, total, delivery.freeAbove);
 
-			totalLine.textContent = !free.length ? ''
-				: zone ? `Itens: ${brl(total)} (${kitCards(cardCount(free))}) · Entrega: ${fee > 0 ? brl(fee) : 'grátis'} · Total: ${brl(total + fee)}`
-					: `Total: ${brl(total)} (${kitCards(cardCount(free))})`;
+			// Cada parte fica inteira na linha: no celular a quebra cai entre as partes, nunca no meio do valor.
+			const parts = !free.length ? []
+				: zone ? [`Itens: ${brl(total)} (${kitCards(cardCount(free))})`, `Entrega: ${fee > 0 ? brl(fee) : 'grátis'}`, `Total: ${brl(total + fee)}`]
+					: [`Total: ${brl(total)} (${kitCards(cardCount(free))})`];
+			totalLine.replaceChildren(...parts.flatMap((part, n) => (n ? [' · ', el('span', null, part)] : [el('span', null, part)])));
 			noticeLine.textContent = notice;
 			clean.hidden = !offCount;
 			submit.textContent = free.length ? `Fechar pedido com ${kitCards(cardCount(free))}` : 'Fechar pedido';

@@ -487,7 +487,7 @@ async function showDelivery(notice = '') {
 	const note = el('textarea', {id: 'delivery-note', maxlength: 300, rows: 2}, data.note || '');
 	const freeAbove = el('input', {id: 'delivery-free', inputmode: 'decimal', type: 'text', value: data.free_above_cents ? priceText(data.free_above_cents / 100) : ''});
 	const settingsStatus = el('p', {class: 'admin-note', role: 'status'});
-	const settings = el('form', {class: 'admin-form', novalidate: true},
+	const settings = el('form', {class: 'admin-form admin-delivery-settings', novalidate: true},
 		el('h2', null, 'Aviso e entrega grátis'),
 		el('label', {for: 'delivery-note'}, 'Dias e horários de entrega (aparece no carrinho)'), note,
 		el('label', {for: 'delivery-free'}, 'Entrega grátis a partir de (R$ em itens; vazio para nunca)'), freeAbove,
@@ -518,7 +518,7 @@ async function showDelivery(notice = '') {
 		tabs('entrega'),
 		notice ? message(notice, 'admin-done') : '',
 		el('div', {class: 'admin-head'},
-			el('h2', null, zones.length ? `Bairros (${active} ligados de ${zones.length})` : 'Bairros'),
+			el('h2', null, zones.length ? `Bairros (${active} ${active === 1 ? 'ligado' : 'ligados'} de ${zones.length})` : 'Bairros'),
 			el('button', {class: 'btn btn-gold', id: 'admin-zone-new', onclick: () => edit(null), type: 'button'}, 'Novo bairro')
 		),
 		message(active ? 'O carrinho oferece entrega nos bairros ligados, na ordem daqui.' : 'Nenhum bairro ligado: o carrinho não oferece entrega, só a retirada em mãos.'),

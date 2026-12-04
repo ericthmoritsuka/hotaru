@@ -188,6 +188,7 @@ section { padding: 76px 0; }
   text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
+  min-height: 40px;
 }
 
 .btn-gold {
@@ -1267,8 +1268,9 @@ section { padding: 76px 0; }
 .cart-off { opacity: 0.75; }
 .cart-off .cart-price { text-decoration: line-through; }
 .cart-warn { font-size: 0.84rem; color: #8a2b1a; }
-.cart-remove { background: none; border: 0; color: var(--gold-ink); font: 600 0.8rem var(--sans); cursor: pointer; padding: 12px 8px; margin: -12px -8px; }
+.cart-remove { background: none; border: 0; color: var(--gold-ink); font: 600 0.8rem var(--sans); cursor: pointer; padding: 12px 8px; margin: -12px -8px; min-height: 40px; }
 .cart-total { font: 600 1.25rem/1.3 var(--serif); margin: 0 0 26px; }
+.cart-total span { white-space: nowrap; }
 .order-head { font-size: 1.2rem; margin: 0 0 12px; }
 
 .order-form { display: grid; gap: 8px; max-width: 30rem; }
@@ -1281,7 +1283,7 @@ section { padding: 76px 0; }
 .order-privacy { font-size: 0.8rem; color: var(--ink-soft); margin: 6px 0 0; }
 .delivery-choice { border: 1px solid var(--line, #d9cfb6); border-radius: 10px; display: grid; gap: 6px; margin: 10px 0 0; padding: 10px 14px 14px; }
 .delivery-choice legend { font-size: 0.86rem; font-weight: 600; padding: 0 4px; }
-.delivery-option { align-items: center; display: flex; gap: 8px; font-weight: 500 !important; margin-top: 0 !important; }
+.delivery-option { align-items: center; display: flex; gap: 8px; font-weight: 500 !important; margin-top: 0 !important; min-height: 40px; }
 .order-form .delivery-option input { width: auto; padding: 0; }
 .delivery-address { display: grid; gap: 8px; }
 .delivery-choice[hidden], .delivery-address[hidden], .delivery-note[hidden], .delivery-free[hidden] { display: none; }
@@ -1311,7 +1313,7 @@ section { padding: 76px 0; }
 .receipt h3 { font-size: 1.05rem; margin: 0; }
 .receipt p { margin: 0; font-size: 0.88rem; color: var(--ink-soft); }
 .receipt-label { font-size: 0.86rem; font-weight: 600; }
-.receipt-file { font: inherit; font-size: 0.88rem; max-width: 100%; }
+.receipt-file { font: inherit; font-size: 0.88rem; max-width: 100%; min-height: 40px; }
 .receipt .btn { justify-self: start; }
 .receipt .btn:disabled { opacity: 0.5; cursor: default; }
 .receipt-status { color: var(--gold-ink); font-weight: 600; }
@@ -1390,6 +1392,7 @@ section { padding: 76px 0; }
 .admin-edit { padding: 9px 16px; font-size: 11px; }
 .admin-form { display: grid; gap: 8px; max-width: 34rem; }
 .admin-form h2 { margin: 0 0 6px; font-size: 1.4rem; }
+.admin-delivery-settings { margin-top: 28px; }
 .admin-form label { font-size: 0.86rem; font-weight: 600; margin-top: 6px; }
 .admin-form input[type="text"], .admin-form input[type="email"], .admin-form input[type="number"], .admin-form select, .admin-form textarea {
   width: 100%; min-width: 0; padding: 11px 13px; border: 1px solid rgba(14, 31, 71, 0.18); border-radius: 10px; background: #fff; font: inherit; font-size: 0.95rem; color: var(--ink);
@@ -1408,7 +1411,7 @@ section { padding: 76px 0; }
 .admin-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
 .admin-zone { grid-template-columns: minmax(0, 1fr); }
 .admin-zone-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.admin-zone-actions .btn { padding: 6px 12px; font-size: 0.85rem; }
+.admin-zone-actions .btn { padding: 6px 12px; font-size: 0.85rem; min-height: 40px; min-width: 40px; }
 .admin-zone-actions .btn:disabled { opacity: 0.4; cursor: default; }
 
 /* As cartas da hero são atalhos das categorias; com duas, ficam lado a
