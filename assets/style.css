@@ -1792,3 +1792,10 @@ a.tcard:focus-visible { outline: 3px solid var(--lime); outline-offset: 4px; }
   background: var(--navy-deep); color: var(--ivory); font-size: 0.9rem; line-height: 1.4; box-shadow: var(--shadow-md);
 }
 .toast[hidden] { display: none; }
+
+/* Enquanto a carta, o kit ou o selado carrega, o espaço da página já fica
+   reservado: sem isso, o rodapé sobe até o meio da tela e é empurrado para
+   baixo quando o conteúdo chega (CLS de 0,59 na carta, 360 px). */
+[data-catalog="card"]:has(> .card-loading),
+[data-catalog="kit"]:has(> .card-loading),
+[data-catalog="sealedone"]:has(> .card-loading) { min-height: 100vh; }
