@@ -264,7 +264,7 @@ home = f'''
 
 <section class="slogan">
   <div class="wrap">
-    <img class="sig" src="assets/logo-card.png" alt="">
+    <img class="sig" src="assets/logo-card.png" alt="" width="192" height="193" loading="lazy" decoding="async">
     <p>Brilhe em novos universos</p>
   </div>
 </section>
@@ -596,7 +596,7 @@ sobre = f'''
 
 <section class="slogan">
   <div class="wrap">
-    <img class="sig" src="assets/logo-card.png" alt="">
+    <img class="sig" src="assets/logo-card.png" alt="" width="192" height="193" loading="lazy" decoding="async">
     <p>Brilhe em novos universos</p>
   </div>
 </section>
