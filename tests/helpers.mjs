@@ -49,7 +49,8 @@ const picture = (url) => {
 };
 
 // state: {catalog, bundles, sealed, featured, posts, status (id => status),
-// dex (set => {card id: [numbers]}), calls (filled), failRpc (names that
+// dex (set => {card id: [numbers]}), thumbs ('down' fails the TCGdex
+// thumbnails), calls (filled), failRpc (names that
 // answer 500), abortRpc (names whose connection drops), placeOrder (args,
 // json) => response, slow (ms), delivery (what store_delivery answers;
 // unset, the function is missing, as before store-hardening.sql v7)}
@@ -94,6 +95,12 @@ export async function stub(context, state = {}) {
 
 		if (url.startsWith(`${SUPABASE}/storage/`)) {
 			return route.fulfill({body: picture(url), contentType: 'image/svg+xml'});
+		}
+
+		// The grid thumbnails (TCGdex's low variant); thumbs: 'down' makes them
+		// fail, so the page falls back to the bucket's full photo.
+		if (url.startsWith('https://assets.tcgdex.net/')) {
+			return state.thumbs === 'down' ? route.abort() : route.fulfill({body: picture(url), contentType: 'image/svg+xml'});
 		}
 
 		if (url.startsWith('https://i.ytimg.com/')) {

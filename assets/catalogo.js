@@ -752,6 +752,38 @@
 		return img;
 	}
 
+	// A miniatura de uma foto para as grades, o carrinho e o leque do kit,
+	// que a mostram com 56 a 100 px. A foto de uma carta copiada do TCGdex
+	// (tcgdex/<idioma>/<série>/<coleção>/<nº>.webp no bucket) é a high dele,
+	// de até 600 px; a low (245 × 337, ~20 KB) vem do mesmo endereço do
+	// TCGdex. O plano do Supabase não redimensiona imagens (render/image
+	// responde FeatureNotEnabled), então uma foto nossa sai inteira.
+	const thumbUrl = (path) => {
+		const match = /^tcgdex\/(.+)\.webp$/.exec(path || '');
+
+		return match ? `https://assets.tcgdex.net/${match[1].split('/').map(encodeURIComponent).join('/')}/low.webp` : pictureUrl(path);
+	};
+
+	// Uma miniatura: se a do TCGdex não carregar, a foto inteira do bucket;
+	// se nem ela, o quadro com o nome (withFallback).
+	function thumb(path, attrs, text = null) {
+		const full = pictureUrl(path);
+		const src = thumbUrl(path);
+		// O tamanho já está reservado no CSS (aspect-ratio 63 / 88).
+		const img = el('img', {decoding: 'async', loading: 'lazy', ...attrs, src});
+
+		if (src === full) {
+			return withFallback(img, text);
+		}
+
+		img.addEventListener('error', () => {
+			withFallback(img, text);
+			img.src = full;
+		}, {once: true});
+
+		return img;
+	}
+
 	// A descrição de um selado aceita um Markdown mínimo, que vira nós da
 	// página (nunca HTML): uma linha em branco separa parágrafos, linhas que
 	// começam com "- " (ou "* " e "• ") viram lista, **texto** vira negrito e
@@ -1251,8 +1283,12 @@
 
 	function shot(group, {link = true} = {}) {
 		const url = pictureUrl(group.imagePath);
+		const alt = `${fullName(group)}, ${setLine(group)}`;
+		// Na grade, a miniatura; na página da carta (link: false), a foto inteira.
 		const inner = url
-			? withFallback(el('img', {alt: `${fullName(group)}, ${setLine(group)}`, class: 'card-pic', decoding: 'async', loading: 'lazy', src: url}), group.name)
+			? link
+				? thumb(group.imagePath, {alt, class: 'card-pic'}, group.name)
+				: withFallback(el('img', {alt, class: 'card-pic', decoding: 'async', loading: 'lazy', src: url}), group.name)
 			: el('span', {class: 'card-pic card-pic-none'}, group.name);
 
 		// No tile, a etiqueta fica fora do link da foto, irmã dele num
@@ -1427,7 +1463,7 @@
 		return el('article', {class: 'product card-item set-item'},
 			el('a', {'aria-hidden': 'true', class: 'shot card-shot set-shot', href: setHref(pick.set), onclick: open, tabindex: '-1'},
 				url
-					? withFallback(el('img', {alt: '', class: 'card-pic', decoding: 'async', loading: 'lazy', src: url}), pick.set)
+					? thumb(cover.imagePath, {alt: '', class: 'card-pic'}, pick.set)
 					: el('span', {class: 'card-pic card-pic-none'}, pick.set)),
 			el('div', {class: 'meta'},
 				el('span', {class: 'kind'}, featuredMark(), 'Coleção'),
@@ -2967,7 +3003,7 @@
 				const note = priceNotes[item.id];
 
 				return el('li', {class: `cart-item${off ? ' cart-off' : ''}`, 'data-id': item.id},
-					item.imagePath ? withFallback(el('img', {alt: '', class: 'cart-pic', loading: 'lazy', src: pictureUrl(item.imagePath)})) : el('span', {'aria-hidden': 'true', class: 'cart-pic cart-pic-none'}),
+					item.imagePath ? thumb(item.imagePath, {alt: '', class: 'cart-pic'}) : el('span', {'aria-hidden': 'true', class: 'cart-pic cart-pic-none'}),
 					el('div', {class: 'cart-body'},
 						el('p', {class: 'cart-name'}, el('a', {href: item.kind === 'kit' ? kitHref(item) : item.kind === 'sealed' ? `selado.html?id=${encodeURIComponent(item.productId)}` : `carta.html?c=${encodeURIComponent(item.cardId)}&l=${encodeURIComponent(item.language)}${item.finish ? `&a=${encodeURIComponent(item.finish)}` : ''}`}, item.kind === 'kit' ? `Kit ${item.name}` : item.name)),
 						el('p', {class: 'cart-meta'}, item.kind === 'kit'
@@ -3796,7 +3832,7 @@
 			const url = pictureUrl(item.imagePath);
 
 			return url
-				? withFallback(el('img', {alt: '', class: 'card-pic', decoding: 'async', loading: 'lazy', src: url}), item.name)
+				? thumb(item.imagePath, {alt: '', class: 'card-pic'}, item.name)
 				: el('span', {class: 'card-pic card-pic-none'}, item.name);
 		}));
 		const off = kitOff(kit);
@@ -3974,7 +4010,7 @@
 
 		const status = el('p', {'aria-live': 'polite', class: 'buy-status', role: 'status'});
 		const cards = el('ul', {class: 'kit-cards'}, kit.items.map((item) => el('li', {class: item.kind === 'sealed' ? 'kit-card kit-sealed' : 'kit-card'},
-			item.imagePath ? withFallback(el('img', {alt: '', class: item.kind === 'sealed' ? 'kit-card-pic kit-sealed-pic' : 'kit-card-pic', loading: 'lazy', src: pictureUrl(item.imagePath)})) : el('span', {'aria-hidden': 'true', class: 'kit-card-pic cart-pic-none'}),
+			item.imagePath ? thumb(item.imagePath, {alt: '', class: item.kind === 'sealed' ? 'kit-card-pic kit-sealed-pic' : 'kit-card-pic'}) : el('span', {'aria-hidden': 'true', class: 'kit-card-pic cart-pic-none'}),
 			el('div', null,
 				el('p', {class: 'kit-card-name'}, el('a', {href: kitItemHref(item)}, item.name)),
 				item.kind === 'sealed'
