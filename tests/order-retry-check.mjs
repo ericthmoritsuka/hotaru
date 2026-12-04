@@ -7,9 +7,14 @@
 // Covers: the server makes the order but the response is dropped; the
 // buyer's cards then read as reserved, yet Fechar pedido stays on, and the
 // retry sends the same request_id and the same cards, gets the same order
-// back, and shows the success screen, with one order made; a changed cart
-// gets a new request_id; a database without the request_id argument
-// (PGRST202) still closes the order, by calling again without it.
+// back, and shows the success screen, with one order made; after a lost
+// response the retry keeps the lost request_id even when the cart or the
+// delivery changed (review M1), and survives a reload; a 5xx or non-JSON
+// reply counts as a lost response; a changed cart with no lost response gets
+// a new request_id; an attempt older than 48 hours is dropped, and a reply
+// whose hold has passed never shows as placed (review H1); a database
+// without the request_id argument (PGRST202) still closes the order, by
+// calling again without it.
 //
 // Run: python3 build.py && PLAYWRIGHT=/path/to/node_modules/playwright node tests/order-retry-check.mjs
 
@@ -26,12 +31,15 @@ const cartItem = (row) => ({cardId: row.card_id, condition: 'Near Mint', finish:
 const server = await startServer();
 const browser = await chromium.launch();
 
-// A place_order that behaves like the server: a request_id that already
-// made an order gets it back; a card already reserved is taken. drop: how
-// many next responses are lost after the order is made. legacy: the
-// database has no request_id argument yet.
+// A place_order that behaves like the server (store-hardening.sql v8): a
+// request_id whose order is pending gets it back, before any delivery
+// check; one whose order expired (server.expired) makes a new order; a card
+// already reserved is taken. drop: how many next responses are lost after
+// the order is made. garble: how many next responses, after the order is
+// made, are a 502 HTML page. legacy: the database has no request_id argument
+// yet. past: the next new order's hold has already passed.
 function fakeServer(state, {legacy = false} = {}) {
-	const server = {calls: [], drop: 0, orders: new Map()};
+	const server = {calls: [], drop: 0, expired: new Set(), garble: 0, orders: new Map(), past: false};
 
 	server.install = (context) => context.route('**/rest/v1/rpc/place_order', async (route) => {
 		const args = route.request().postDataJSON();
@@ -45,6 +53,10 @@ function fakeServer(state, {legacy = false} = {}) {
 
 		let order = args.request_id && server.orders.get(args.request_id);
 
+		if (order && server.expired.has(order.code)) {
+			order = null;
+		}
+
 		if (!order) {
 			const taken = ids.filter((id) => state.status[id] === 'reserved');
 
@@ -55,8 +67,16 @@ function fakeServer(state, {legacy = false} = {}) {
 			ids.forEach((id) => {
 				state.status[id] = 'reserved';
 			});
-			order = {code: `HTR-${String(42 + server.orders.size).padStart(4, '0')}`, receipt_token: `99999999-8888-4777-8666-${String(555555555555 + server.orders.size)}`, reserved_until: new Date(Date.now() + 48 * 3600e3).toISOString(), total: ids.length ? 50 : 0};
-			server.orders.set(args.request_id || `none-${server.orders.size}`, order);
+			server.made = (server.made || 0) + 1;
+			order = {code: `HTR-${String(41 + server.made).padStart(4, '0')}`, receipt_token: `99999999-8888-4777-8666-${String(555555555554 + server.made)}`, reserved_until: new Date(Date.now() + (server.past ? -60e3 : 48 * 3600e3)).toISOString(), total: ids.length ? 50 : 0};
+			server.past = false;
+			server.orders.set(args.request_id || `none-${server.made}`, order);
+		}
+
+		if (server.garble > 0) {
+			server.garble -= 1;
+
+			return route.fulfill({body: '<html><body>502 Bad Gateway</body></html>', contentType: 'text/html', status: 502});
 		}
 
 		if (server.drop > 0) {
@@ -71,20 +91,39 @@ function fakeServer(state, {legacy = false} = {}) {
 	return server;
 }
 
-async function cartPage(state, items, options) {
+async function ready(page) {
+	await page.waitForFunction(() => document.getElementById('order-submit') && !document.getElementById('order-submit').disabled);
+	await page.fill('#order-name', 'Bia');
+	await page.fill('#order-phone', '81 98888-0000');
+}
+
+async function cartPage(state, items, options, before = null) {
 	const ctx = await open(browser, {height: 844, width: 390}, state);
 	const fake = fakeServer(state, options);
 
 	await fake.install(ctx.context);
 	await ctx.page.goto(`${ORIGIN}/pedido.html`);
 	await ctx.page.evaluate((list) => localStorage.setItem('hotaru.cart', JSON.stringify(list)), items.map(cartItem));
+
+	if (before) {
+		await ctx.page.evaluate(before);
+	}
+
 	await ctx.page.goto(`${ORIGIN}/pedido.html`);
-	await ctx.page.waitForFunction(() => document.getElementById('order-submit') && !document.getElementById('order-submit').disabled);
-	await ctx.page.fill('#order-name', 'Bia');
-	await ctx.page.fill('#order-phone', '81 98888-0000');
+
+	if (state.delivery) {
+		await ctx.page.waitForFunction(() => performance.getEntriesByType('resource').some((entry) => entry.name.includes('/rpc/store_delivery')));
+		await ctx.page.waitForTimeout(200);
+	}
+
+	await ready(ctx.page);
 
 	return {...ctx, fake};
 }
+
+const ZONES = {free_above_cents: null, note: '', zones: [{bairro: 'Boa Vista', fee_cents: 800, zone: 'Zona 1'}]};
+const lostError = (page) => page.waitForFunction(() => document.getElementById('order-error').textContent.includes('a conexão caiu'));
+const savedOrders = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('hotaru.orders') || '[]').map((one) => one.token));
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -118,26 +157,161 @@ try {
 		await context.close();
 	});
 
-	await check('a changed cart gets a new request_id', async () => {
+	await check('M1: after a lost response, a changed cart retries with the lost request_id first', async () => {
 		const state = {catalog: [ONE, TWO], status: {}};
 		const {context, errors, fake, page} = await cartPage(state, [ONE, TWO]);
 
 		fake.drop = 1;
 		await page.click('#order-submit');
-		await page.waitForFunction(() => document.getElementById('order-error').textContent.includes('a conexão caiu'));
+		await lostError(page);
 		await page.waitForFunction(() => !document.getElementById('order-submit').disabled);
 
-		// The buyer takes a card out: another attempt, so the server treats
-		// it as a new order.
+		// The buyer takes a card out: the lost order may exist, so the same
+		// request_id goes first and the server hands that order back.
 		await page.click('button[aria-label="Remover Carta Dois"]');
-		state.status = {};
-		await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 		await page.waitForFunction(() => !document.getElementById('order-submit').disabled);
 		await page.click('#order-submit');
 		await page.locator('.order-done').waitFor();
 		assert.equal(fake.calls.length, 2);
-		assert.match(fake.calls[1].request_id, UUID);
-		assert.notEqual(fake.calls[1].request_id, fake.calls[0].request_id);
+		assert.equal(fake.calls[1].request_id, fake.calls[0].request_id, 'the lost request_id is tried first');
+		assert.equal(fake.orders.size, 1, 'one order');
+		assert.match(plain(await page.locator('.order-done h2').textContent()), /HTR-0042/);
+		assert.deepEqual(errors, []);
+		await context.close();
+	});
+
+	await check('a changed cart with no lost response gets a new request_id', async () => {
+		const state = {catalog: [ONE, TWO], status: {}};
+		const {context, errors, fake, page} = await cartPage(state, [ONE, TWO]);
+
+		// The server answers with an error: no order, nothing lost.
+		await context.route('**/rest/v1/rpc/place_order', (route) => route.fulfill({body: JSON.stringify({code: '22023', message: 'Type a name of up to 80 characters.'}), contentType: 'application/json', status: 400}), {times: 1});
+		await page.click('#order-submit');
+		await page.waitForFunction(() => document.getElementById('order-error').textContent.includes('O pedido não foi fechado.'));
+		const first = await page.evaluate(() => JSON.parse(localStorage.getItem('hotaru.orderAttempt')).id);
+
+		await page.click('button[aria-label="Remover Carta Dois"]');
+		await page.waitForFunction(() => !document.getElementById('order-submit').disabled);
+		await page.click('#order-submit');
+		await page.locator('.order-done').waitFor();
+		assert.equal(fake.calls.length, 1);
+		assert.match(fake.calls[0].request_id, UUID);
+		assert.notEqual(fake.calls[0].request_id, first);
+		assert.deepEqual(errors, []);
+		await context.close();
+	});
+
+	await check('M1 scenario A: lost response, switch to hand-off, tap again: the original order, the done screen, and Meus pedidos', async () => {
+		const state = {catalog: [ONE], delivery: ZONES, status: {}};
+		const {context, errors, fake, page} = await cartPage(state, [ONE]);
+
+		await page.check('#delivery-address');
+		await page.selectOption('#delivery-bairro', 'Boa Vista');
+		await page.fill('#delivery-street', 'Rua da Aurora');
+		await page.fill('#delivery-number', '100');
+		fake.drop = 1;
+		await page.click('#order-submit');
+		await lostError(page);
+		await page.check('#delivery-handoff');
+		await page.waitForFunction(() => !document.getElementById('order-submit').disabled);
+		await page.click('#order-submit');
+		await page.locator('.order-done').waitFor();
+		assert.equal(fake.calls.length, 2);
+		assert.equal(fake.calls[1].request_id, fake.calls[0].request_id, 'the same request_id after the delivery changed');
+		assert.equal(fake.orders.size, 1, 'one order');
+		assert.match(plain(await page.locator('.order-done h2').textContent()), /HTR-0042/);
+		assert.deepEqual(await savedOrders(page), ['99999999-8888-4777-8666-555555555555'], 'saved to hotaru.orders');
+		assert.deepEqual(errors, []);
+		await context.close();
+	});
+
+	await check('M1 scenario B: lost response, reload: Fechar pedido is on and the retry recovers the order', async () => {
+		const state = {catalog: [ONE, TWO], status: {}};
+		const {context, errors, fake, page} = await cartPage(state, [ONE, TWO]);
+
+		fake.drop = 1;
+		await page.click('#order-submit');
+		await lostError(page);
+		// The check reads the cards as reserved after the reload.
+		const checked = page.waitForResponse((response) => response.url().includes('/rpc/listing_status'));
+
+		await page.reload();
+		await checked;
+		await ready(page);
+		await page.waitForTimeout(200);
+		assert.equal(await page.locator('.cart-off').count(), 0, 'the lost order\'s cards are not shown as taken after a reload');
+		assert.equal(await page.locator('#order-submit').isDisabled(), false);
+		await page.click('#order-submit');
+		await page.locator('.order-done').waitFor();
+		assert.equal(fake.calls.length, 2);
+		assert.equal(fake.calls[1].request_id, fake.calls[0].request_id);
+		assert.equal(fake.orders.size, 1);
+		assert.match(plain(await page.locator('.order-done h2').textContent()), /HTR-0042/);
+		assert.deepEqual(await savedOrders(page), ['99999999-8888-4777-8666-555555555555']);
+		assert.equal(await page.evaluate(() => localStorage.getItem('hotaru.orderAttempt')), null);
+		assert.deepEqual(errors, []);
+		await context.close();
+	});
+
+	await check('M1: a 502 HTML reply counts as a lost response, and the retry recovers the order', async () => {
+		const state = {catalog: [ONE], status: {}};
+		const {context, errors, fake, page} = await cartPage(state, [ONE]);
+
+		fake.garble = 1;
+		await page.click('#order-submit');
+		await lostError(page);
+		await page.waitForFunction(() => !document.getElementById('order-submit').disabled);
+		assert.equal(await page.locator('.cart-off').count(), 0);
+		await page.click('#order-submit');
+		await page.locator('.order-done').waitFor();
+		assert.equal(fake.calls[1].request_id, fake.calls[0].request_id);
+		assert.equal(fake.orders.size, 1);
+		assert.deepEqual(errors, []);
+		await context.close();
+	});
+
+	await check('H1: an attempt older than 48 hours is dropped, and a new request_id goes out', async () => {
+		const state = {catalog: [ONE], status: {}};
+		const old = {at: new Date(Date.now() - 49 * 3600e3).toISOString(), cart: 'card:c-1', id: 'aaaaaaaa-0000-4000-8000-000000000001', lost: ['c-1']};
+		const {context, errors, fake, page} = await cartPage(state, [ONE], undefined, `localStorage.setItem('hotaru.orderAttempt', ${JSON.stringify(JSON.stringify(old))})`);
+
+		await page.click('#order-submit');
+		await page.locator('.order-done').waitFor();
+		assert.match(fake.calls[0].request_id, UUID);
+		assert.notEqual(fake.calls[0].request_id, old.id);
+		assert.deepEqual(errors, []);
+		await context.close();
+	});
+
+	await check('H1: the server replaces an expired order: a lost attempt replayed after the hold gets a new order', async () => {
+		const state = {catalog: [ONE], status: {}};
+		const {context, errors, fake, page} = await cartPage(state, [ONE]);
+
+		fake.drop = 1;
+		await page.click('#order-submit');
+		await lostError(page);
+		fake.expired.add('HTR-0042');
+		state.status = {};
+		await page.waitForFunction(() => !document.getElementById('order-submit').disabled);
+		await page.click('#order-submit');
+		await page.locator('.order-done').waitFor();
+		assert.equal(fake.calls[1].request_id, fake.calls[0].request_id);
+		assert.match(plain(await page.locator('.order-done h2').textContent()), /HTR-0043/);
+		assert.deepEqual(errors, []);
+		await context.close();
+	});
+
+	await check('H1: a reply whose hold has passed shows a message and keeps the cart', async () => {
+		const state = {catalog: [ONE], status: {}};
+		const {context, errors, fake, page} = await cartPage(state, [ONE]);
+
+		fake.past = true;
+		await page.click('#order-submit');
+		await page.waitForFunction(() => document.body.textContent.includes('Esse pedido venceu'));
+		assert.equal(await page.locator('.order-done').count(), 0, 'no confirmation');
+		assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('hotaru.cart')).length), 1, 'the cart is kept');
+		assert.equal(await page.evaluate(() => localStorage.getItem('hotaru.lastOrder')), null);
+		assert.deepEqual(await savedOrders(page), []);
 		assert.deepEqual(errors, []);
 		await context.close();
 	});

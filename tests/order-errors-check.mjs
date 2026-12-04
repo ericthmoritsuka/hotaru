@@ -11,7 +11,11 @@
 // and the line about the next screen; every English place_order message is
 // shown in Portuguese after "O pedido não foi fechado."; a message that is
 // not in the table is shown as it came; a dropped connection says to close it
-// again, which is safe; a response that never comes frees the form.
+// again, which is safe; a response that never comes frees the form; a
+// receipt the order no longer takes (storage 403, or attach_receipt's English
+// refusals) says so in Portuguese with the e-mail (review L2); Meus pedidos
+// sends order_status only real UUID tokens (review L1); the pages that load
+// by JavaScript say so without it (review L3).
 //
 // Run: python3 build.py && PLAYWRIGHT=/path/to/node_modules/playwright node tests/order-errors-check.mjs
 
@@ -121,6 +125,72 @@ try {
 
 	assert.deepEqual(errors, []);
 	await context.close();
+
+	const PNG = {buffer: Buffer.from('89504e470d0a1a0a', 'hex'), mimeType: 'image/png', name: 'pix.png'};
+	const CLOSED = 'Este pedido não aceita mais comprovantes. Se você já pagou, mande o comprovante para hotaru.loja@gmail.com com o código do pedido.';
+	const receiptPage = async () => {
+		const ctx = await cartPage({catalog: [CARD]});
+
+		await fill(ctx.page);
+		await ctx.page.click('#order-submit');
+		await ctx.page.locator('.order-done').waitFor();
+		await ctx.page.setInputFiles('#receipt-file', PNG);
+
+		return ctx;
+	};
+
+	await check('L2: a storage 403 says the order no longer takes receipts, with the e-mail', async () => {
+		const ctx = await receiptPage();
+
+		await ctx.context.route('**/storage/v1/object/store-receipts/**', (route) => route.fulfill({body: JSON.stringify({error: 'Unauthorized', message: 'new row violates row-level security policy', statusCode: '403'}), contentType: 'application/json', status: 403}));
+		await ctx.page.click('text=Enviar comprovante');
+		await ctx.page.waitForFunction(() => !document.querySelector('.receipt-status').textContent.includes('Enviando'));
+		assert.equal(plain(await ctx.page.locator('.receipt-status').textContent()), CLOSED);
+		assert.deepEqual(ctx.errors, []);
+		await ctx.context.close();
+	});
+
+	for (const english of ['This receipt cannot be attached.', 'The file has not arrived.']) {
+		await check(`L2: attach_receipt's "${english}" reads in Portuguese, with the e-mail`, async () => {
+			const ctx = await receiptPage();
+
+			await ctx.context.route('**/storage/v1/object/store-receipts/**', (route) => route.fulfill({body: '{"Key": "x"}', contentType: 'application/json'}));
+			await ctx.context.route('**/rest/v1/rpc/attach_receipt', (route) => route.fulfill({body: JSON.stringify({code: 'P0001', message: english}), contentType: 'application/json', status: 400}));
+			await ctx.page.click('text=Enviar comprovante');
+			await ctx.page.waitForFunction(() => !document.querySelector('.receipt-status').textContent.includes('Enviando'));
+			assert.equal(plain(await ctx.page.locator('.receipt-status').textContent()), CLOSED);
+			assert.deepEqual(ctx.errors, []);
+			await ctx.context.close();
+		});
+	}
+
+	await check('L1: Meus pedidos keeps only real UUID tokens, and a bad stored token or ?p= does not break it', async () => {
+		const good = '99999999-8888-4777-8666-555555555555';
+		const state = {orders: [{code: 'HTR-0042', created_at: '2026-12-01T00:00:00Z', delivery_fee: 0, delivery_method: 'handoff', items: [], token: good, reserved_until: new Date(Date.now() + 3600e3).toISOString(), status: 'pending', total: 30}]};
+		const ctx = await open(browser, {height: 844, width: 390}, state);
+
+		await ctx.page.goto(`${ORIGIN}/meus-pedidos.html`);
+		await ctx.page.evaluate((token) => localStorage.setItem('hotaru.orders', JSON.stringify([{at: '2026-12-01T00:00:00Z', token: '------------------------------------'}, {at: '2026-12-01T00:00:00Z', token: 'abcdefabcdefabcdefabcdefabcdefabcdef'}, {at: '2026-12-01T00:00:00Z', token}])), good);
+		await ctx.page.goto(`${ORIGIN}/meus-pedidos.html?p=${'-'.repeat(36)}`);
+		await ctx.page.waitForFunction(() => !document.querySelector('.card-loading'));
+		const asked = state.calls.filter(([name]) => name === 'order_status').map(([, args]) => args.tokens);
+
+		assert.deepEqual(asked, [[good]], 'order_status gets only the UUID token');
+		assert.match(plain(await ctx.page.locator('main').textContent()), /HTR-0042/);
+		assert.deepEqual(ctx.errors, []);
+		await ctx.context.close();
+	});
+
+	await check('L3: without JavaScript, the order and product pages say so, with the e-mail', async () => {
+		const ctx = await open(browser, {height: 844, width: 390}, {}, {javaScriptEnabled: false});
+
+		for (const name of ['pedido', 'meus-pedidos', 'carta', 'kit', 'selado']) {
+			await ctx.page.goto(`${ORIGIN}/${name}.html`);
+			assert.match(plain(await ctx.page.locator('main').textContent()), /Esta página precisa de JavaScript\. Ative-o no navegador ou escreva para hotaru\.loja@gmail\.com\./, name);
+		}
+
+		await ctx.context.close();
+	});
 }
 finally {
 	await browser.close();
