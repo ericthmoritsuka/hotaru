@@ -18,7 +18,7 @@
 
 import assert from 'node:assert/strict';
 
-import {ORIGIN, chromium, listing, open, plain, runner, startServer} from './helpers.mjs';
+import {ORIGIN, chromium, listing, noSideways, open, plain, runner, startServer} from './helpers.mjs';
 
 const {check, done} = runner();
 
@@ -36,8 +36,8 @@ const ZONES = {
 const server = await startServer();
 const browser = await chromium.launch();
 
-async function cartPage(state, cart = CART) {
-	const ctx = await open(browser, {height: 844, width: 390}, state);
+async function cartPage(state, cart = CART, viewport = {height: 844, width: 390}) {
+	const ctx = await open(browser, viewport, state);
 
 	await ctx.page.goto(`${ORIGIN}/pedido.html`);
 	await ctx.page.evaluate((items) => localStorage.setItem('hotaru.cart', JSON.stringify(items)), cart);
@@ -163,6 +163,24 @@ try {
 		await ctx.page.selectOption('#delivery-bairro', 'Casa Forte');
 		assert.equal(plain(await ctx.page.locator('.cart-total').textContent()), 'Itens: R$ 100,00 (1 carta) · Entrega: grátis · Total: R$ 100,00');
 		assert.deepEqual(ctx.errors, []);
+		await ctx.context.close();
+	});
+
+	await check('at 360 px the address form fits, each total part stays on one line, and the choices are 40 px tall', async () => {
+		const ctx = await cartPage({catalog: [CARD], delivery: ZONES}, CART, {height: 780, width: 360});
+
+		await ctx.page.check('#delivery-address');
+		await ctx.page.selectOption('#delivery-bairro', 'Boa Vista');
+		await noSideways(ctx.page, assert, 'pedido.html with the address form');
+		for (const span of await ctx.page.locator('.cart-total span').all()) {
+			const box = await span.evaluate((one) => one.getClientRects().length);
+
+			assert.equal(box, 1, `${await span.textContent()} breaks across lines`);
+		}
+		for (const id of ['delivery-handoff', 'delivery-address']) {
+			assert.ok((await ctx.page.locator(`label[for="${id}"]`).boundingBox()).height >= 40, id);
+		}
+		assert.ok((await ctx.page.locator('#order-submit').boundingBox()).height >= 40, 'submit');
 		await ctx.context.close();
 	});
 
