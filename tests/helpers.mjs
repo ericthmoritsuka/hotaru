@@ -49,8 +49,8 @@ const picture = (url) => {
 };
 
 // state: {catalog, bundles, sealed, featured, posts, status (id => status),
-// dex (set => {card id: [numbers]}), thumbs ('down' fails the TCGdex
-// thumbnails), calls (filled), failRpc (names that
+// dex (set => {card id: [numbers]}), thumbs ('missing' answers the
+// .low.webp thumbnails 404), calls (filled), failRpc (names that
 // answer 500), abortRpc (names whose connection drops), placeOrder (args,
 // json) => response, slow (ms), delivery (what store_delivery answers;
 // unset, the function is missing, as before store-hardening.sql v7)}
@@ -93,14 +93,15 @@ export async function stub(context, state = {}) {
 
 		state.requests.push(url);
 
-		if (url.startsWith(`${SUPABASE}/storage/`)) {
-			return route.fulfill({body: picture(url), contentType: 'image/svg+xml'});
+		// The grid thumbnails (the tracker's <nº>.low.webp copies); thumbs:
+		// 'missing' answers them 404, as before the tracker made them, so the
+		// page falls back to the full photo.
+		if (url.startsWith(`${SUPABASE}/storage/`) && /\.low\.webp$/.test(url) && state.thumbs === 'missing') {
+			return route.fulfill({body: '{"error":"not_found"}', contentType: 'application/json', status: 404});
 		}
 
-		// The grid thumbnails (TCGdex's low variant); thumbs: 'down' makes them
-		// fail, so the page falls back to the bucket's full photo.
-		if (url.startsWith('https://assets.tcgdex.net/')) {
-			return state.thumbs === 'down' ? route.abort() : route.fulfill({body: picture(url), contentType: 'image/svg+xml'});
+		if (url.startsWith(`${SUPABASE}/storage/`)) {
+			return route.fulfill({body: picture(url), contentType: 'image/svg+xml'});
 		}
 
 		if (url.startsWith('https://i.ytimg.com/')) {

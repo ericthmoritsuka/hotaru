@@ -154,8 +154,7 @@ try {
 	assert.deepEqual(errors, [], 'no page errors');
 	await context.close();
 
-	// Both picture sources fail: the bucket and the TCGdex thumbnails.
-	const broken = await open(browser, {height: 844, width: 390}, {...state(), thumbs: 'down'});
+	const broken = await open(browser, {height: 844, width: 390}, state());
 
 	await broken.context.route(`${SUPABASE}/storage/**`, (route) => route.abort());
 

@@ -2,10 +2,11 @@
 // Chromium against the built pages served from this folder and a stand-in for
 // Supabase and TCGdex. Nothing touches the real project.
 //
-// Covers: a card copied from TCGdex (tcgdex/... in the bucket) shows TCGdex's
-// low variant in the grid, and the bucket's full photo on its card page; a
-// photo of our own shows the bucket's photo in the grid; when the thumbnail
-// fails, the grid falls back to the bucket's full photo, not to the name box;
+// Covers: a card copied from TCGdex (tcgdex/... in the bucket) shows the
+// bucket's small copy (<nº>.low.webp) in the grid, and the full photo on its
+// card page; nothing is read from assets.tcgdex.net; a photo of our own shows
+// the bucket's photo in the grid; when the small copy is missing, the grid
+// falls back to the full photo, not to the name box;
 // when store_bundles answers after store_catalog, the cards wait for the kits
 // block, so the kits never push a painted grid down.
 //
@@ -22,7 +23,7 @@ const CATALOG = [
 	listing('sv-002', 'Carta foto', {image_path: 'own/abc/foto.jpg', price_brl: 20}),
 ];
 const KIT = {description: null, discount_pct: 5, id: '11111111-2222-4333-8444-555555555555', items: CATALOG.map((row) => ({card_id: row.card_id, condition: row.condition, finish: null, image_path: row.image_path, language: row.language, listing_id: row.id, name: row.name, number: row.number, price_brl: row.price_brl, set_name: row.set_name})), name: 'Kit teste', price: 45, sum: 50};
-const THUMB = 'https://assets.tcgdex.net/pt/sv/sv09/001/low.webp';
+const THUMB = `${SUPABASE}/storage/v1/object/public/store/tcgdex/pt/sv/sv09/001.low.webp`;
 const FULL = `${SUPABASE}/storage/v1/object/public/store/tcgdex/pt/sv/sv09/001.webp`;
 const OWN = `${SUPABASE}/storage/v1/object/public/store/own/abc/foto.jpg`;
 
@@ -31,8 +32,9 @@ const browser = await chromium.launch();
 const viewport = {height: 780, width: 360};
 
 try {
-	await check('the grid shows the TCGdex thumbnail, the card page the full photo', async () => {
-		const {context, errors, page} = await open(browser, viewport, {catalog: CATALOG});
+	await check('the grid shows the small copy, the card page the full photo', async () => {
+		const state = {catalog: CATALOG};
+		const {context, errors, page} = await open(browser, viewport, state);
 
 		await page.goto(`${ORIGIN}/avulsas.html`);
 		await page.locator('.cards-grid img.card-pic').first().waitFor();
@@ -40,6 +42,7 @@ try {
 		const srcs = await page.locator('.cards-grid img.card-pic').evaluateAll((imgs) => imgs.map((img) => img.getAttribute('src')));
 
 		assert.deepEqual(srcs.sort(), [OWN, THUMB].sort());
+		assert.ok(!state.requests.some((url) => url.includes('assets.tcgdex.net')), 'no TCGdex hot-link');
 		assert.equal(await page.locator('.cards-grid img.card-pic').first().getAttribute('loading'), 'lazy');
 		await page.goto(`${ORIGIN}/carta.html?c=sv-001&l=pt`);
 		await page.locator('.card-detail img.card-pic').waitFor();
@@ -48,8 +51,8 @@ try {
 		await context.close();
 	});
 
-	await check('a thumbnail that fails falls back to the full photo', async () => {
-		const state = {catalog: CATALOG, thumbs: 'down'};
+	await check('a missing thumbnail falls back to the full photo', async () => {
+		const state = {catalog: CATALOG, thumbs: 'missing'};
 		const {context, errors, page} = await open(browser, viewport, state);
 
 		await page.goto(`${ORIGIN}/avulsas.html`);

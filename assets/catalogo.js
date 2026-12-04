@@ -755,17 +755,21 @@
 	// A miniatura de uma foto para as grades, o carrinho e o leque do kit,
 	// que a mostram com 56 a 100 px. A foto de uma carta copiada do TCGdex
 	// (tcgdex/<idioma>/<série>/<coleção>/<nº>.webp no bucket) é a high dele,
-	// de até 600 px; a low (245 × 337, ~20 KB) vem do mesmo endereço do
-	// TCGdex. O plano do Supabase não redimensiona imagens (render/image
-	// responde FeatureNotEnabled), então uma foto nossa sai inteira.
+	// de até 600 px; o card tracker guarda ao lado a low (245 × 337, ~20 KB)
+	// em <nº>.low.webp (js/shop.js lowPicturePath). Nada vem direto do
+	// TCGdex: o tracker copia as fotos porque assets.tcgdex.net já caiu
+	// (DESIGN.md do tracker, "Cache card images; never hot-link them"). O
+	// plano do Supabase não redimensiona imagens (render/image responde
+	// FeatureNotEnabled), então uma foto nossa ou de selado sai inteira.
 	const thumbUrl = (path) => {
-		const match = /^tcgdex\/(.+)\.webp$/.exec(path || '');
+		const match = /^(tcgdex\/[a-z]{2}(?:-[a-z]{2})?\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\/[A-Za-z0-9_-]+)\.webp$/.exec(path || '');
 
-		return match ? `https://assets.tcgdex.net/${match[1].split('/').map(encodeURIComponent).join('/')}/low.webp` : pictureUrl(path);
+		return pictureUrl(match ? `${match[1]}.low.webp` : path);
 	};
 
-	// Uma miniatura: se a do TCGdex não carregar, a foto inteira do bucket;
-	// se nem ela, o quadro com o nome (withFallback).
+	// Uma miniatura: se a cópia pequena ainda não existir (uma carta que o
+	// tracker publicou antes dela), a foto inteira do bucket; se nem ela, o
+	// quadro com o nome (withFallback).
 	function thumb(path, attrs, text = null) {
 		const full = pictureUrl(path);
 		const src = thumbUrl(path);
