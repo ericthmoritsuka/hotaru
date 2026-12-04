@@ -1279,6 +1279,14 @@ section { padding: 76px 0; }
 }
 .order-form input:focus-visible, .order-form textarea:focus-visible { outline-offset: 1px; }
 .order-privacy { font-size: 0.8rem; color: var(--ink-soft); margin: 6px 0 0; }
+.delivery-choice { border: 1px solid var(--line, #d9cfb6); border-radius: 10px; display: grid; gap: 6px; margin: 10px 0 0; padding: 10px 14px 14px; }
+.delivery-choice legend { font-size: 0.86rem; font-weight: 600; padding: 0 4px; }
+.delivery-option { align-items: center; display: flex; gap: 8px; font-weight: 500 !important; margin-top: 0 !important; }
+.order-form .delivery-option input { width: auto; padding: 0; }
+.delivery-address { display: grid; gap: 8px; }
+.delivery-choice[hidden], .delivery-address[hidden], .delivery-note[hidden], .delivery-free[hidden] { display: none; }
+.delivery-address select { font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line, #d9cfb6); background: #fff; }
+.delivery-note, .delivery-free, .delivery-missing, .delivery-pix { font-size: 0.82rem; color: var(--ink-soft); margin: 0; }
 .order-error { color: #8a2b1a; font-size: 0.88rem; margin: 0; }
 .order-error:empty { display: none; }
 .order-form .btn { margin-top: 10px; justify-self: start; }
@@ -1398,6 +1406,10 @@ section { padding: 76px 0; }
 .admin-status { color: var(--gold-ink); font-weight: 600; margin: 6px 0 0; }
 .admin-status:empty { display: none; }
 .admin-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
+.admin-zone { grid-template-columns: minmax(0, 1fr); }
+.admin-zone-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-zone-actions .btn { padding: 6px 12px; font-size: 0.85rem; }
+.admin-zone-actions .btn:disabled { opacity: 0.4; cursor: default; }
 
 /* As cartas da hero são atalhos das categorias; com duas, ficam lado a
    lado. Uma terceira categoria volta ao leque de três (.hero-cards). */

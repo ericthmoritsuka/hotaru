@@ -2377,12 +2377,16 @@
 
 	const singleText = (item) => `${item.name} (${[item.setName, item.number ? `nº ${item.number}` : null, languageName(item.language)].filter(Boolean).join(', ')}) · ${brl(item.price)}`;
 
+	// A linha da entrega de um pedido com endereço, ou null na retirada.
+	const deliveryText = (order) => (order.delivery === 'address' ? `Entrega no seu endereço: ${order.deliveryFee > 0 ? brl(order.deliveryFee) : 'grátis'}, já no total.` : null);
+
 	// O pedido fechado: o código, o total, o prazo e o Pix.
 	function confirmation(order) {
 		return el('div', {class: 'order-done'},
 			el('p', {class: 'eyebrow'}, 'Pedido recebido'),
 			el('h2', null, `Pedido ${order.code}`),
 			el('p', {class: 'order-total'}, `Total: ${brl(order.total)}`),
+			deliveryText(order) ? el('p', {class: 'order-delivery'}, deliveryText(order)) : null,
 			Number.isFinite(order.expected) && Math.abs(order.total - order.expected) > 0.004 ? el('p', {class: 'cart-changed'}, `O total ficou em ${brl(order.total)}, e não em ${brl(order.expected)} como no carrinho: um preço mudou antes de o pedido fechar.`) : null,
 			el('p', null, `Pague com Pix até ${when(order.reservedUntil)}. Até lá, as cartas ficam reservadas para você.`),
 			pixBlock(order),
@@ -2522,14 +2526,20 @@
 	// lê português. Um texto que não está aqui aparece como veio.
 	const ORDER_ERRORS = {
 		'A card is in the order twice.': 'Há uma carta repetida no pedido. Tire a repetida do carrinho e feche de novo.',
+		'Choose hand-off or delivery.': 'Escolha entre retirar em mãos e receber no seu endereço.',
 		'An order holds 1 to 20 cards.': 'Um pedido leva de 1 a 20 cartas.',
 		'An order holds up to 10 kits.': 'Um pedido leva até 10 kits.',
+		'The complement holds up to 80 characters.': 'O complemento leva até 80 caracteres.',
 		'The note holds up to 500 characters.': 'A observação leva até 500 caracteres.',
+		'The reference point holds up to 120 characters.': 'O ponto de referência leva até 120 caracteres.',
 		'The shop is holding too many unpaid orders right now. Try again later.': 'A loja está com muitos pedidos esperando pagamento agora. Tente de novo mais tarde.',
 		'This connection already has orders waiting for payment. Pay one of them first.': 'Esta conexão já tem pedidos esperando o Pix. Pague um deles antes de fazer outro.',
 		'This phone already has orders waiting for payment. Pay one of them first.': 'Este telefone já tem um pedido esperando o Pix. Pague esse pedido antes de fazer outro.',
 		'Type a name of up to 80 characters.': 'Escreva um nome de até 80 caracteres.',
 		'Type a phone number of up to 40 characters.': 'Escreva um WhatsApp ou telefone de até 40 caracteres.',
+		'Type the house number of up to 20 characters.': 'Escreva o número da casa ou do prédio, com até 20 caracteres.',
+		'Type the street of up to 120 characters.': 'Escreva a rua, com até 120 caracteres.',
+		'We do not deliver to this bairro yet.': 'Ainda não entregamos nesse bairro. Escolha outro bairro ou a retirada em mãos.',
 	};
 
 	// O que o formulário mostra quando o pedido não fecha: o texto do banco em
@@ -2568,8 +2578,8 @@
 		return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 	}
 
-	function orderAttempt(items) {
-		const cart = items.map((item) => `${item.kind === 'kit' ? 'kit' : 'card'}:${item.id}`).sort().join(',');
+	function orderAttempt(items, delivery = null) {
+		const cart = items.map((item) => `${item.kind === 'kit' ? 'kit' : 'card'}:${item.id}`).sort().join(',') + (delivery ? `|entrega:${fold(delivery.bairro)}` : '');
 
 		try {
 			const saved = JSON.parse(localStorage.getItem(ATTEMPT_KEY) || 'null');
@@ -2620,6 +2630,32 @@
 		}
 	}
 
+	// A entrega por bairro (plano do card tracker, plans/hotaru-delivery-
+	// plan.md): os bairros ativos, cada um com a zona e a taxa, o aviso dos
+	// dias de entrega e o valor a partir do qual a entrega é grátis
+	// (store_delivery, em supabase/store-hardening.sql versão 7). Sem bairro
+	// ativo, ou sem a função no banco, o pedido é como sempre foi: retirada
+	// em mãos, sem escolha nenhuma na tela. A taxa daqui só serve para
+	// mostrar o total; quem cobra é o place_order, que calcula a sua.
+	async function readDelivery() {
+		try {
+			const data = await rpc('store_delivery');
+			const zones = (data && Array.isArray(data.zones) ? data.zones : [])
+				.filter((zone) => zone && zone.bairro && Number.isFinite(Number(zone.fee_cents)))
+				.map((zone) => ({bairro: String(zone.bairro), fee: Number(zone.fee_cents) / 100, zone: zone.zone ? String(zone.zone) : ''}));
+			const freeAbove = data && Number(data.free_above_cents) > 0 ? Number(data.free_above_cents) / 100 : null;
+
+			return {freeAbove, note: data && data.note ? String(data.note) : '', zones};
+		}
+		catch {
+			return {freeAbove: null, note: '', zones: []};
+		}
+	}
+
+	// A taxa de um bairro para um subtotal de itens: grátis a partir do valor
+	// que o Eric definiu, como o place_order calcula.
+	const deliveryFee = (zone, subtotal, freeAbove) => (!zone ? 0 : freeAbove !== null && Math.round(subtotal * 100) >= Math.round(freeAbove * 100) ? 0 : zone.fee);
+
 	function order(root) {
 		let statuses = {};
 		let offers = {};
@@ -2632,6 +2668,64 @@
 		const nameInput = el('input', {'aria-describedby': 'order-error', autocomplete: 'name', id: 'order-name', maxlength: 80, required: true, type: 'text'});
 		const phoneInput = el('input', {'aria-describedby': 'order-error', autocomplete: 'tel', id: 'order-phone', inputmode: 'tel', maxlength: 40, required: true, type: 'text'});
 		const noteInput = el('textarea', {id: 'order-note', maxlength: 500, rows: 2});
+		// A entrega: escondida até haver um bairro ativo.
+		let delivery = {freeAbove: null, note: '', zones: []};
+		const handoffRadio = el('input', {checked: true, id: 'delivery-handoff', name: 'delivery', type: 'radio', value: 'handoff'});
+		const addressRadio = el('input', {id: 'delivery-address', name: 'delivery', type: 'radio', value: 'address'});
+		const bairroSelect = el('select', {'aria-describedby': 'order-error', id: 'delivery-bairro'});
+		const streetInput = el('input', {'aria-describedby': 'order-error', autocomplete: 'address-line1', id: 'delivery-street', maxlength: 120, type: 'text'});
+		const numberInput = el('input', {'aria-describedby': 'order-error', id: 'delivery-number', inputmode: 'numeric', maxlength: 20, type: 'text'});
+		const complementInput = el('input', {autocomplete: 'address-line2', id: 'delivery-complement', maxlength: 80, type: 'text'});
+		const referenceInput = el('input', {id: 'delivery-reference', maxlength: 120, type: 'text'});
+		const deliveryNote = el('p', {class: 'delivery-note', hidden: true});
+		const freeNote = el('p', {class: 'delivery-free', hidden: true});
+		const addressBox = el('div', {class: 'delivery-address', hidden: true},
+			el('label', {for: 'delivery-bairro'}, 'Bairro'), bairroSelect,
+			el('p', {class: 'delivery-missing'}, 'Seu bairro não está na lista? Ainda não entregamos aí.'),
+			el('label', {for: 'delivery-street'}, 'Rua'), streetInput,
+			el('label', {for: 'delivery-number'}, 'Número'), numberInput,
+			el('label', {for: 'delivery-complement'}, 'Complemento (opcional)'), complementInput,
+			el('label', {for: 'delivery-reference'}, 'Ponto de referência (opcional)'), referenceInput,
+			el('p', {class: 'delivery-pix'}, 'O Pix vem antes da entrega: o Eric sai para entregar depois de confirmar o pagamento.')
+		);
+		const deliveryBox = el('fieldset', {class: 'delivery-choice', hidden: true},
+			el('legend', null, 'Entrega'),
+			el('label', {class: 'delivery-option', for: 'delivery-handoff'}, handoffRadio, ' Retirar em mãos no trabalho (grátis)'),
+			el('label', {class: 'delivery-option', for: 'delivery-address'}, addressRadio, ' Entrega no meu endereço'),
+			deliveryNote,
+			freeNote,
+			addressBox
+		);
+		const wantsAddress = () => !deliveryBox.hidden && addressRadio.checked;
+		const chosenZone = () => (wantsAddress() ? delivery.zones.find((zone) => zone.bairro === bairroSelect.value) || null : null);
+
+		function drawDelivery() {
+			const current = bairroSelect.value;
+
+			deliveryBox.hidden = !delivery.zones.length;
+
+			if (deliveryBox.hidden) {
+				handoffRadio.checked = true;
+			}
+
+			bairroSelect.replaceChildren(
+				el('option', {value: ''}, 'Escolha o bairro'),
+				...delivery.zones.map((zone) => el('option', {value: zone.bairro}, `${zone.bairro} · ${[zone.zone, zone.fee > 0 ? brl(zone.fee) : 'grátis'].filter(Boolean).join(' · ')}`))
+			);
+			bairroSelect.value = delivery.zones.some((zone) => zone.bairro === current) ? current : '';
+			deliveryNote.textContent = delivery.note;
+			deliveryNote.hidden = !delivery.note || !addressRadio.checked;
+			freeNote.textContent = delivery.freeAbove !== null ? `Entrega grátis em pedidos a partir de ${brl(delivery.freeAbove)} em itens.` : '';
+			freeNote.hidden = delivery.freeAbove === null || !addressRadio.checked;
+			addressBox.hidden = !addressRadio.checked;
+		}
+
+		for (const input of [handoffRadio, addressRadio, bairroSelect]) {
+			input.addEventListener('change', () => {
+				drawDelivery();
+				draw();
+			});
+		}
 		const formError = el('p', {class: 'order-error', id: 'order-error', role: 'alert'});
 		const submit = el('button', {class: 'btn btn-gold', id: 'order-submit', type: 'submit'}, 'Fechar pedido');
 		const list = el('ul', {class: 'cart-list'});
@@ -2653,7 +2747,8 @@
 			el('label', {for: 'order-name'}, 'Seu nome'), nameInput,
 			el('label', {for: 'order-phone'}, 'WhatsApp ou telefone'), phoneInput,
 			el('label', {for: 'order-note'}, 'Observação (opcional)'), noteInput,
-			el('p', {class: 'order-privacy'}, 'Seu nome e telefone só servem para o Eric combinar a entrega com você.'),
+			deliveryBox,
+			el('p', {class: 'order-privacy'}, 'Seu nome, telefone e endereço só servem para o Eric combinar a entrega com você.'),
 			formError,
 			submit,
 			el('p', {class: 'order-after'}, 'Na próxima tela aparece o Pix (QR Code e copia e cola).')
@@ -2765,7 +2860,12 @@
 			const checked = cart.every((item) => statuses[item.id]);
 			const offCount = cart.filter(isOff).length;
 
-			totalLine.textContent = free.length ? `Total: ${brl(total)} (${kitCards(cardCount(free))})` : '';
+			const zone = chosenZone();
+			const fee = deliveryFee(zone, total, delivery.freeAbove);
+
+			totalLine.textContent = !free.length ? ''
+				: zone ? `Itens: ${brl(total)} (${kitCards(cardCount(free))}) · Entrega: ${fee > 0 ? brl(fee) : 'grátis'} · Total: ${brl(total + fee)}`
+					: `Total: ${brl(total)} (${kitCards(cardCount(free))})`;
 			noticeLine.textContent = notice;
 			clean.hidden = !offCount;
 			submit.textContent = free.length ? `Fechar pedido com ${kitCards(cardCount(free))}` : 'Fechar pedido';
@@ -2865,6 +2965,35 @@
 				return;
 			}
 
+			let deliveryArgs = null;
+
+			if (wantsAddress()) {
+				const missing = !chosenZone() ? [bairroSelect, 'Escolha o seu bairro.']
+					: !streetInput.value.trim() ? [streetInput, 'Escreva a rua.']
+						: !numberInput.value.trim() ? [numberInput, 'Escreva o número.'] : null;
+
+				for (const field of [bairroSelect, streetInput, numberInput]) {
+					field.removeAttribute('aria-invalid');
+				}
+
+				if (missing) {
+					formError.textContent = missing[1];
+					missing[0].setAttribute('aria-invalid', 'true');
+					missing[0].focus();
+
+					return;
+				}
+
+				deliveryArgs = {
+					bairro: chosenZone().bairro,
+					complement: complementInput.value.trim() || null,
+					method: 'address',
+					number: numberInput.value.trim(),
+					reference: referenceInput.value.trim() || null,
+					street: streetInput.value.trim(),
+				};
+			}
+
 			busy = true;
 			draw();
 
@@ -2889,7 +3018,8 @@
 				return;
 			}
 
-			const expected = Math.round(items.reduce((sum, item) => sum + item.price, 0) * 100) / 100;
+			const subtotal = Math.round(items.reduce((sum, item) => sum + item.price, 0) * 100) / 100;
+			const expected = Math.round((subtotal + (deliveryArgs ? deliveryFee(chosenZone(), subtotal, delivery.freeAbove) : 0)) * 100) / 100;
 			let result;
 
 			try {
@@ -2899,7 +3029,10 @@
 					buyer_phone: phone,
 					items: items.filter((item) => item.kind !== 'kit').map((item) => item.id),
 					...(items.some((item) => item.kind === 'kit') ? {bundles: items.filter((item) => item.kind === 'kit').map((item) => item.id)} : {}),
-				}, orderAttempt(items));
+					// A retirada em mãos não manda nada, como antes da entrega:
+					// assim um banco sem a versão 7 continua aceitando o pedido.
+					...(deliveryArgs ? {delivery: deliveryArgs} : {}),
+				}, orderAttempt(items, deliveryArgs));
 			}
 			catch (err) {
 				busy = false;
@@ -2921,7 +3054,8 @@
 			}
 
 			const ordered = new Set(items.map((item) => item.id));
-			const done = {code: result.code, expected, items, receiptToken: result.receipt_token || null, reservedUntil: result.reserved_until, total: Number(result.total)};
+			// O endereço não fica guardado no navegador: só o método e a taxa.
+			const done = {code: result.code, delivery: deliveryArgs ? 'address' : 'handoff', deliveryFee: Number(result.delivery_fee) || 0, expected, items, receiptToken: result.receipt_token || null, reservedUntil: result.reserved_until, total: Number(result.total)};
 
 			endOrderAttempt();
 			keepLastOrder(done);
@@ -2935,6 +3069,11 @@
 
 		draw();
 		check();
+		readDelivery().then((found) => {
+			delivery = found;
+			drawDelivery();
+			draw();
+		});
 		timer = setInterval(check, RECHECK_MS);
 		onCart(root, draw);
 		document.addEventListener('visibilitychange', () => {
@@ -2970,6 +3109,8 @@
 	const fromServer = (row) => ({
 		code: row.code,
 		createdAt: row.created_at,
+		delivery: row.delivery_method === 'address' ? 'address' : 'handoff',
+		deliveryFee: Number(row.delivery_fee) || 0,
 		items: orderLines(row.items || []),
 		receiptSent: Boolean(row.receipt_at),
 		receiptToken: row.token,
@@ -3022,6 +3163,7 @@
 			el('p', {class: 'mine-state'}, state),
 			el('ul', {class: 'order-items'}, order.items.map((item) => el('li', null, itemText(item)))),
 			el('p', {class: 'order-total'}, `Total: ${brl(order.total)}`),
+			deliveryText(order) ? el('p', {class: 'order-delivery'}, deliveryText(order)) : null,
 			open ? el('p', null, `Pague com Pix até ${when(order.reservedUntil)}.`) : null,
 			open ? pixBlock(order) : null,
 			open ? receiptBox(order) : null,

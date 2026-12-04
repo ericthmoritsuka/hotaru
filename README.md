@@ -12,12 +12,18 @@ As páginas são HTML estático no GitHub Pages. O que está à venda não mora
 aqui: o navegador lê tudo do Supabase.
 
 - **Cartas e kits** ganham preço e são publicados na tela Shop do card tracker.
-- **Selados, destaques e blog** são cadastrados em `admin.html`, com login por
-  link no e-mail. A página não tem link no site e fica fora dos buscadores.
+- **Selados, destaques, blog e entrega** são cadastrados em `admin.html`, com
+  login por link no e-mail. A página não tem link no site e fica fora dos buscadores.
 - **Pedidos:** o comprador põe as cartas no carrinho e fecha o pedido, que
   reserva as cartas. Ele paga com Pix (o QR Code e o copia e cola são gerados no
   navegador, em `assets/pix.js`) e anexa o comprovante. Pedido sem pagamento é
   cancelado em 48 horas. A entrega é combinada com o comprador.
+- **Entrega por bairro:** na aba Entrega do `admin.html`, o Eric cadastra os
+  bairros de Recife onde entrega, cada um com a zona e a taxa, o aviso dos dias
+  de entrega e o valor a partir do qual a entrega é grátis. Com pelo menos um
+  bairro ligado, o carrinho oferece "Entrega no meu endereço" ao lado da
+  retirada em mãos; a taxa é calculada no banco (`place_order`) e entra no
+  total do Pix. O endereço só é lido pelo Eric, no Shop do tracker.
 
 O banco (tabelas, funções e regras de acesso) está nos arquivos
 `supabase/store*.sql` do card tracker.

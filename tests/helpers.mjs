@@ -51,7 +51,8 @@ const picture = (url) => {
 // state: {catalog, bundles, sealed, featured, posts, status (id => status),
 // dex (set => {card id: [numbers]}), calls (filled), failRpc (names that
 // answer 500), abortRpc (names whose connection drops), placeOrder (args,
-// json) => response, slow (ms)}
+// json) => response, slow (ms), delivery (what store_delivery answers;
+// unset, the function is missing, as before store-hardening.sql v7)}
 export async function stub(context, state = {}) {
 	state.calls = state.calls || [];
 	state.requests = state.requests || [];
@@ -112,6 +113,7 @@ export async function stub(context, state = {}) {
 			order_status: () => json(state.orders || []),
 			place_order: () => (state.placeOrder ? state.placeOrder(args, json) : json({code: 'HTR-0042', receipt_token: '99999999-8888-4777-8666-555555555555', reserved_until: new Date(Date.now() + 48 * 3600e3).toISOString(), total: 0})),
 			store_bundles: () => json(typeof state.bundles === 'function' ? state.bundles() : state.bundles || []),
+			store_delivery: () => (state.delivery ? json(state.delivery) : json({code: 'PGRST202', message: name}, 404)),
 			store_catalog: () => json(typeof state.catalog === 'function' ? state.catalog() : state.catalog || []),
 			store_featured: () => json(state.featured || []),
 			store_post: () => json(state.post || null),

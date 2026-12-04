@@ -420,7 +420,7 @@ admin = f'''
 <div class="pagehead">
   <div class="wrap">
     <h1>Administração</h1>
-    <p>Os selados, os destaques e o blog da loja. As cartas têm preço na tela Shop do card tracker.</p>
+    <p>Os selados, os destaques, o blog e a entrega da loja. As cartas têm preço na tela Shop do card tracker.</p>
   </div>
 </div>
 
