@@ -68,7 +68,7 @@ function fakeServer(state, {legacy = false} = {}) {
 				state.status[id] = 'reserved';
 			});
 			server.made = (server.made || 0) + 1;
-			order = {code: `HTR-${String(41 + server.made).padStart(4, '0')}`, receipt_token: `99999999-8888-4777-8666-${String(555555555554 + server.made)}`, reserved_until: new Date(Date.now() + (server.past ? -60e3 : 48 * 3600e3)).toISOString(), total: ids.length ? 50 : 0};
+			order = {code: `HTR-${String(41 + server.made).padStart(4, '0')}`, receipt_token: `99999999-8888-4777-8666-${String(555555555554 + server.made)}`, reserved_until: new Date(Date.now() + (server.past ? -60e3 : 48 * 3600e3)).toISOString(), total: ids.length ? 50 : 0, ...(args.delivery ? {delivery_fee: 8} : {})};
 			server.past = false;
 			server.orders.set(args.request_id || `none-${server.made}`, order);
 		}
@@ -201,9 +201,10 @@ try {
 		await context.close();
 	});
 
-	await check('M1 scenario A: lost response, switch to hand-off, tap again: the original order, the done screen, and Meus pedidos', async () => {
-		const state = {catalog: [ONE], delivery: ZONES, status: {}};
-		const {context, errors, fake, page} = await cartPage(state, [ONE]);
+	await check('M1 scenario A: lost response, switch to hand-off and change the cart, tap again: the original order and delivery on the done screen, Meus pedidos, and the new card kept', async () => {
+		const THREE = listing('sv-003', 'Carta Tres', {id: 'c-3', price_brl: 15});
+		const state = {catalog: [ONE, TWO, THREE], delivery: ZONES, status: {}};
+		const {context, errors, fake, page} = await cartPage(state, [ONE, TWO]);
 
 		await page.check('#delivery-address');
 		await page.selectOption('#delivery-bairro', 'Boa Vista');
@@ -212,15 +213,46 @@ try {
 		fake.drop = 1;
 		await page.click('#order-submit');
 		await lostError(page);
+
+		// The buyer switches to hand-off, takes a card out, and adds another.
 		await page.check('#delivery-handoff');
-		await page.waitForFunction(() => !document.getElementById('order-submit').disabled);
+		await page.click('button[aria-label="Remover Carta Dois"]');
+		await page.evaluate((item) => {
+			localStorage.setItem('hotaru.cart', JSON.stringify([...JSON.parse(localStorage.getItem('hotaru.cart')), item]));
+			window.dispatchEvent(new StorageEvent('storage', {key: 'hotaru.cart'}));
+		}, cartItem(THREE));
+		await page.reload();
+		await ready(page);
+		await page.waitForFunction(() => document.querySelectorAll('.cart-item').length === 2);
 		await page.click('#order-submit');
 		await page.locator('.order-done').waitFor();
 		assert.equal(fake.calls.length, 2);
-		assert.equal(fake.calls[1].request_id, fake.calls[0].request_id, 'the same request_id after the delivery changed');
+		assert.equal(fake.calls[1].request_id, fake.calls[0].request_id, 'the same request_id after the cart and delivery changed');
 		assert.equal(fake.orders.size, 1, 'one order');
 		assert.match(plain(await page.locator('.order-done h2').textContent()), /HTR-0042/);
+		const listed = await page.locator('.order-done .order-items li').allTextContents();
+
+		assert.equal(listed.length, 2, 'the original two items');
+		assert.ok(listed[0].includes('Carta Um') && listed[1].includes('Carta Dois'), `the original items: ${listed}`);
+		assert.equal(plain(await page.locator('.order-done .order-delivery').textContent()), 'Entrega no seu endereço: R$ 8,00, já no total.', 'the original delivery');
+		assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('hotaru.cart')).map((item) => item.id)), ['c-3'], 'the newly added card stays in the cart');
 		assert.deepEqual(await savedOrders(page), ['99999999-8888-4777-8666-555555555555'], 'saved to hotaru.orders');
+		assert.deepEqual(errors, []);
+		await context.close();
+	});
+
+	await check('H1: a lost attempt older than 48 hours is dropped with its saved items', async () => {
+		const state = {catalog: [ONE], status: {}};
+		const old = {at: new Date(Date.now() - 49 * 3600e3).toISOString(), cart: 'card:c-9', id: 'aaaaaaaa-0000-4000-8000-000000000002', lost: ['c-9'], lostDelivery: 'address', lostItems: [cartItem(TWO)]};
+		const {context, errors, fake, page} = await cartPage(state, [ONE], undefined, `localStorage.setItem('hotaru.orderAttempt', ${JSON.stringify(JSON.stringify(old))})`);
+
+		await page.click('#order-submit');
+		await page.locator('.order-done').waitFor();
+		assert.notEqual(fake.calls[0].request_id, old.id);
+		const listed = await page.locator('.order-done .order-items li').allTextContents();
+
+		assert.ok(listed.length === 1 && listed[0].includes('Carta Um'), `the current cart's item: ${listed}`);
+		assert.equal(await page.locator('.order-done .order-delivery').count(), 0);
 		assert.deepEqual(errors, []);
 		await context.close();
 	});

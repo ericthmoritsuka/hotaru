@@ -2663,19 +2663,30 @@
 		return memoryAttempt.id;
 	}
 
-	function markAttemptLost(items, id) {
+	// Guarda também as cartas inteiras e o método de entrega da primeira
+	// tentativa perdida: se o novo toque recupera esse pedido, a tela de
+	// pedido feito mostra o pedido original, não o carrinho de agora.
+	function markAttemptLost(items, id, method) {
 		const saved = readAttempt() || memoryAttempt || {at: new Date().toISOString(), cart: '', id};
 		const lost = new Set([...(Array.isArray(saved.lost) ? saved.lost : []), ...items.map((item) => item.id)]);
+		const first = Array.isArray(saved.lostItems) ? {lostDelivery: saved.lostDelivery, lostItems: saved.lostItems} : {lostDelivery: method, lostItems: items};
 
-		memoryAttempt = {...saved, id, lost: [...lost]};
+		memoryAttempt = {...saved, ...first, id, lost: [...lost]};
 		writeAttempt(memoryAttempt);
+	}
+
+	// A tentativa perdida com esse request_id, ou nada.
+	function lostAttempt(id) {
+		const saved = readAttempt() || memoryAttempt;
+
+		return saved && saved.id === id && Array.isArray(saved.lostItems) ? saved : null;
 	}
 
 	function clearAttemptLost() {
 		const saved = readAttempt() || memoryAttempt;
 
 		if (saved && saved.lost) {
-			const {lost, ...rest} = saved;
+			const {lost, lostDelivery, lostItems, ...rest} = saved;
 
 			memoryAttempt = rest;
 			writeAttempt(rest);
@@ -3122,6 +3133,7 @@
 			const expected = Math.round((subtotal + (deliveryArgs ? deliveryFee(chosenZone(), subtotal, delivery.freeAbove) : 0)) * 100) / 100;
 			let result;
 			const requestId = orderAttempt(items);
+			const recovering = lostAttempt(requestId);
 
 			try {
 				result = await placeOrder({
@@ -3139,7 +3151,7 @@
 				busy = false;
 
 				if (err && err.network) {
-					markAttemptLost(items, requestId);
+					markAttemptLost(items, requestId, deliveryArgs ? 'address' : 'handoff');
 				}
 
 				formError.textContent = orderErrorText(err);
@@ -3163,16 +3175,21 @@
 			if (!(Date.parse(result.reserved_until) > Date.now())) {
 				busy = false;
 				endOrderAttempt();
-				notice = `Esse pedido venceu: o prazo para pagar acabou e as cartas voltaram para o catálogo. Elas continuam no seu carrinho: feche o pedido de novo. Dúvidas? Escreva para ${EMAIL}.`;
+				// No aviso de erro, que a conferência abaixo não sobrescreve.
+				formError.textContent = `Esse pedido venceu: o prazo para pagar acabou e as cartas voltaram para o catálogo. Elas continuam no seu carrinho: feche o pedido de novo. Dúvidas? Escreva para ${EMAIL}.`;
 				draw();
 				check();
 
 				return;
 			}
 
-			const ordered = new Set(items.map((item) => item.id));
+			// Um pedido recuperado (revisão M1) mostra e tira do carrinho as
+			// cartas e a entrega da tentativa perdida; o que o comprador
+			// acrescentou depois fica no carrinho.
+			const placedItems = recovering ? recovering.lostItems : items;
+			const ordered = new Set(placedItems.map((item) => item.id));
 			// O endereço não fica guardado no navegador: só o método e a taxa.
-			const done = {code: result.code, delivery: deliveryArgs ? 'address' : 'handoff', deliveryFee: Number(result.delivery_fee) || 0, expected, items, receiptToken: result.receipt_token || null, reservedUntil: result.reserved_until, total: Number(result.total)};
+			const done = {code: result.code, delivery: recovering ? (recovering.lostDelivery === 'address' ? 'address' : 'handoff') : deliveryArgs ? 'address' : 'handoff', deliveryFee: Number(result.delivery_fee) || 0, expected: recovering ? Number(result.total) : expected, items: placedItems, receiptToken: result.receipt_token || null, reservedUntil: result.reserved_until, total: Number(result.total)};
 
 			endOrderAttempt();
 			keepLastOrder(done);
