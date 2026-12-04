@@ -11,8 +11,10 @@
 // drops it at the free-delivery amount; a missing bairro, street, or number
 // is said before anything is sent; the payload carries method, bairro, and
 // address but never a fee; the confirmation and Meus pedidos show the fee
-// line and keep no address in the browser; the server's delivery errors are
-// shown in Portuguese.
+// line and keep no address in the browser; an address order says the cards go
+// to the address and the owner calls before delivery, a hand-off order keeps
+// the old arrange-by-phone line, in the confirmation and in Meus pedidos; the
+// server's delivery errors are shown in Portuguese.
 //
 // Run: python3 build.py && PLAYWRIGHT=/path/to/node_modules/playwright node tests/delivery-check.mjs
 
@@ -32,6 +34,10 @@ const ZONES = {
 		{bairro: 'Casa Forte', fee_cents: 1800, zone: 'Zona 3'},
 	],
 };
+
+const CANCEL = ' Sem pagamento até o prazo, o pedido é cancelado e as cartas voltam para o catálogo.';
+const HANDOFF_AFTER = 'Depois de pagar, é só aguardar: o Eric confere o pagamento e combina a entrega com você pelo telefone que você deixou.' + CANCEL;
+const ADDRESS_AFTER = 'Depois de pagar, é só aguardar: o Eric confere o pagamento. As cartas vão ser entregues no endereço que você informou. Antes de sair para a entrega, a gente avisa você pelo telefone que você deixou.' + CANCEL;
 
 const server = await startServer();
 const browser = await chromium.launch();
@@ -70,6 +76,7 @@ try {
 		assert.equal(placed(state).length, 1);
 		assert.equal('delivery' in placed(state)[0], false);
 		assert.equal(await page.locator('.order-delivery').count(), 0);
+		assert.equal(plain(await page.locator('.order-done .order-after').textContent()), HANDOFF_AFTER);
 		assert.deepEqual(errors, []);
 		await context.close();
 	});
@@ -149,6 +156,8 @@ try {
 		assert.equal(plain(await page.locator('.order-done .order-total').textContent()), 'Total: R$ 38,00');
 		assert.equal(plain(await page.locator('.order-done .order-delivery').textContent()), 'Entrega no seu endereço: R$ 8,00, já no total.');
 		assert.equal(await page.locator('.order-done .cart-changed').count(), 0, 'the total matches what the cart showed');
+		assert.equal(plain(await page.locator('.order-done .order-after').textContent()), ADDRESS_AFTER);
+		assert.ok(!(await page.locator('.order-done').textContent()).includes('combina a entrega'), 'no hand-off wording on an address order');
 		const kept = await page.evaluate(() => JSON.stringify(Object.fromEntries(Object.keys(localStorage).map((key) => [key, localStorage.getItem(key)]))));
 		assert.ok(!kept.includes('Aurora') && !kept.includes('perto da ponte'), 'the address is not kept in the browser');
 		assert.deepEqual(errors, []);
@@ -195,6 +204,8 @@ try {
 		assert.equal(plain(await ctx.page.locator('#mine-HTR-0001 .order-delivery').textContent()), 'Entrega no seu endereço: R$ 8,00, já no total.');
 		assert.equal(plain(await ctx.page.locator('#mine-HTR-0001 .order-total').textContent()), 'Total: R$ 38,00');
 		assert.equal(await ctx.page.locator('#mine-HTR-0002 .order-delivery').count(), 0);
+		assert.equal(plain(await ctx.page.locator('#mine-HTR-0001 .mine-state').textContent()), 'Pagamento confirmado. As cartas vão ser entregues no endereço que você informou, e a gente avisa você antes de sair para a entrega.');
+		assert.equal(plain(await ctx.page.locator('#mine-HTR-0002 .mine-state').textContent()), 'Pagamento confirmado. O Eric vai combinar a entrega com você.');
 		assert.deepEqual(ctx.errors, []);
 		await ctx.context.close();
 	});
