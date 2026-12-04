@@ -753,16 +753,27 @@
 	}
 
 	// A miniatura de uma foto para as grades, o carrinho e o leque do kit,
-	// que a mostram com 56 a 100 px. A foto de uma carta copiada do TCGdex
-	// (tcgdex/<idioma>/<série>/<coleção>/<nº>.webp no bucket) é a high dele,
-	// de até 600 px; o card tracker guarda ao lado a low (245 × 337, ~20 KB)
-	// em <nº>.low.webp (js/shop.js lowPicturePath). Nada vem direto do
-	// TCGdex: o tracker copia as fotos porque assets.tcgdex.net já caiu
-	// (DESIGN.md do tracker, "Cache card images; never hot-link them"). O
-	// plano do Supabase não redimensiona imagens (render/image responde
-	// FeatureNotEnabled), então uma foto nossa ou de selado sai inteira.
+	// que a mostram com 56 a 100 px. O plano do Supabase não redimensiona
+	// imagens (render/image responde FeatureNotEnabled), então o card
+	// tracker guarda ao lado de cada foto uma cópia pequena,
+	// <nome>.low.webp no lugar de <nome>.<ext> (js/shop.js lowPicturePath,
+	// a mesma regra daqui):
+	// - tcgdex/<idioma>/<série>/<coleção>/<nº>.webp, a high do TCGdex (até
+	//   600 px): a low dele (245 × 337, ~20 KB). Nada vem direto do TCGdex:
+	//   o tracker copia as fotos porque assets.tcgdex.net já caiu (DESIGN.md
+	//   do tracker, "Cache card images; never hot-link them").
+	// - own/<id>.webp ou .jpg (foto nossa de uma carta) e sealed/<id>.webp
+	//   ou .jpg ou sealed/<produto>/<nome>.webp, .jpg ou .png (selado): uma
+	//   cópia de ~360 px feita no aparelho, pelo tracker ou pelo admin.
+	// Qualquer outro caminho sai inteiro.
+	const LOW_PATHS = [
+		/^(tcgdex\/[a-z]{2}(?:-[a-z]{2})?\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\/[A-Za-z0-9_-]+)\.webp$/,
+		/^(own\/[A-Za-z0-9_-]{1,64})\.(?:webp|jpg)$/,
+		/^(sealed\/[A-Za-z0-9_-]{1,64})\.(?:webp|jpg)$/,
+		/^(sealed\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[A-Za-z0-9_-]{1,64})\.(?:webp|jpg|png)$/,
+	];
 	const thumbUrl = (path) => {
-		const match = /^(tcgdex\/[a-z]{2}(?:-[a-z]{2})?\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\/[A-Za-z0-9_-]+)\.webp$/.exec(path || '');
+		const match = LOW_PATHS.map((pattern) => pattern.exec(path || '')).find(Boolean);
 
 		return pictureUrl(match ? `${match[1]}.low.webp` : path);
 	};
@@ -3471,8 +3482,11 @@
 
 	function sealedShot(product, {link = true} = {}) {
 		const url = pictureUrl(product.photos[0]);
+		// Na grade, a cópia pequena (thumb); na página do produto, a foto
+		// inteira.
+		const attrs = {alt: product.name, class: 'card-pic sealed-pic'};
 		const inner = url
-			? withFallback(el('img', {alt: product.name, class: 'card-pic sealed-pic', decoding: 'async', loading: 'lazy', src: url}), product.name)
+			? (link ? thumb(product.photos[0], attrs, product.name) : withFallback(el('img', {...attrs, decoding: 'async', loading: 'lazy', src: url}), product.name))
 			: el('span', {class: 'card-pic card-pic-none sealed-pic'}, product.name);
 
 		return link ? el('a', {'aria-hidden': 'true', class: 'shot card-shot sealed-shot', href: sealedHref(product), tabindex: '-1'}, inner) : el('div', {class: 'shot card-shot sealed-shot'}, inner);
@@ -3626,7 +3640,7 @@
 				if (img) {
 					img.src = pictureUrl(path);
 				}
-			}, type: 'button'}, el('img', {alt: '', loading: 'lazy', src: pictureUrl(path)}))))
+			}, type: 'button'}, thumb(path, {alt: ''}))))
 			: null;
 		const status = el('p', {'aria-live': 'polite', class: 'buy-status', role: 'status'});
 		const box = el('div', {class: 'buy-box'});

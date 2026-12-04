@@ -190,7 +190,46 @@ async function uploadTo(folder, blob) {
 	return path;
 }
 
-const upload = (productId, blob) => uploadTo(`sealed/${productId}/`, blob);
+// A cópia pequena de uma foto de selado, que as grades mostram (catalogo.js
+// thumbUrl): ~360 px no lado maior, WebP 0,8 (JPEG onde o navegador não
+// gera WebP), em <nome>.low.webp ao lado de sealed/<produto>/<nome>.jpg.
+// O mesmo nome que o card tracker usa (js/shop.js lowPicturePath); o
+// bucket o aceita depois do store-hardening.sql v8 do tracker.
+const LOW_SIDE = 360;
+
+async function smallCopy(blob) {
+	const bitmap = await createImageBitmap(blob);
+
+	try {
+		const scale = Math.min(1, LOW_SIDE / Math.max(bitmap.width, bitmap.height));
+		const canvas = document.createElement('canvas');
+
+		canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+		canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+		canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+		const encode = (type) => new Promise((resolve) => canvas.toBlob(resolve, type, 0.8));
+		const webp = await encode('image/webp');
+
+		return webp && webp.type === 'image/webp' ? webp : await encode('image/jpeg');
+	}
+	finally {
+		bitmap.close();
+	}
+}
+
+// Sobe a foto e, sem esperar, a cópia pequena dela. Uma cópia que falha
+// não impede salvar: a grade mostra a foto inteira, e a próxima
+// publicação do tracker a refaz.
+async function upload(productId, blob) {
+	const path = await uploadTo(`sealed/${productId}/`, blob);
+
+	smallCopy(blob)
+		.then(async (small) => small && client.storage.from(BUCKET).upload(path.replace(/\.jpg$/, '.low.webp'), await small.arrayBuffer(), {cacheControl: '31536000', contentType: small.type, upsert: true}))
+		.catch(() => {});
+
+	return path;
+}
 
 // --------------------------------------------------------------- form
 

@@ -93,7 +93,8 @@ export async function stub(context, state = {}) {
 
 		state.requests.push(url);
 
-		// The grid thumbnails (the tracker's <nº>.low.webp copies); thumbs:
+		// The grid thumbnails (the <name>.low.webp copies beside tcgdex, own, and
+		// sealed photos); thumbs:
 		// 'missing' answers them 404, as before the tracker made them, so the
 		// page falls back to the full photo.
 		if (url.startsWith(`${SUPABASE}/storage/`) && /\.low\.webp$/.test(url) && state.thumbs === 'missing') {
