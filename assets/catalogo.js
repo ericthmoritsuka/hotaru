@@ -4036,11 +4036,12 @@
 
 	const KIT_VIEWS = {homekits: kitsHome, kit: kitOne, kits: kitsAll};
 
-	async function startKits(roots, first = true) {
+	async function startKits(roots, first = true, gate = null) {
 		let kits;
 
 		try {
 			kits = await readKits();
+			await gate;
 
 			if (sameAsBefore('kits', kits, first)) {
 				return;
@@ -4050,6 +4051,8 @@
 			if (!first) {
 				return;
 			}
+
+			await gate;
 
 			for (const root of roots) {
 				if (root.dataset.catalog === 'kit') {
@@ -4129,18 +4132,25 @@
 		}
 
 		const kitRoots = [...document.querySelectorAll('[data-catalog]')].filter((root) => KIT_VIEWS[root.dataset.catalog]);
-
-		if (kitRoots.length) {
-			startKits(kitRoots);
-		}
-
 		const sealedRoots = [...document.querySelectorAll('[data-catalog]')].filter((root) => SEALED_VIEWS[root.dataset.catalog]);
+		const roots = [...document.querySelectorAll('[data-catalog]')].filter((root) => root !== orderRoot && root !== mineRoot && !SEALED_VIEWS[root.dataset.catalog] && !KIT_VIEWS[root.dataset.catalog]);
+		// Os kits no alto de avulsas.html vêm de outra função que as cartas. Se
+		// um chegasse antes do outro, o que chega depois empurraria para baixo
+		// o que já está pintado (o aviso de carregando tem 546 px): CLS de 0,45
+		// numa conexão lenta. Na primeira leitura, os dois blocos entram
+		// juntos: os kits esperam as cartas lidas (catalogRead), e as cartas
+		// esperam os kits desenhados (kitsRead). As leituras correm ao mesmo
+		// tempo, então a espera é só a diferença entre elas.
+		const kitsAbove = roots.some((root) => kitRoots.some((kitRoot) => kitRoot.compareDocumentPosition(root) & Node.DOCUMENT_POSITION_FOLLOWING));
+		let catalogRead = null;
+		const catalogGate = kitsAbove ? new Promise((resolve) => {
+			catalogRead = resolve;
+		}) : null;
+		const kitsRead = kitRoots.length ? startKits(kitRoots, true, catalogGate).catch(() => null) : null;
 
 		if (sealedRoots.length) {
 			startSealed(sealedRoots);
 		}
-
-		const roots = [...document.querySelectorAll('[data-catalog]')].filter((root) => root !== orderRoot && root !== mineRoot && !SEALED_VIEWS[root.dataset.catalog] && !KIT_VIEWS[root.dataset.catalog]);
 
 		async function loadCatalog(first) {
 			let groups;
@@ -4161,6 +4171,11 @@
 					return;
 				}
 
+				if (kitsAbove) {
+					catalogRead();
+					await kitsRead;
+				}
+
 				for (const root of roots) {
 					if (root.dataset.catalog === 'home') {
 						(root.closest('section') || root).hidden = true;
@@ -4171,6 +4186,11 @@
 				}
 
 				return;
+			}
+
+			if (first && kitsAbove) {
+				catalogRead();
+				await kitsRead;
 			}
 
 			for (const root of roots) {

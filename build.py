@@ -306,8 +306,8 @@ avulsas = f'''
 </div>
 
 <section class="wrap cartas">
-  <div class="kits-all" data-catalog="kits" hidden></div>
-  <div data-catalog="all"><p class="card-note card-loading" role="status">Carregando as cartas…</p></div>
+  <div class="kits-all" data-catalog="kits"><p class="card-note card-loading" role="status">Carregando as cartas…</p></div>
+  <div data-catalog="all"></div>
 </section>
 '''
 
