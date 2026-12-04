@@ -2675,6 +2675,24 @@
 		writeAttempt(memoryAttempt);
 	}
 
+	// O pedido que o servidor guarda sob esse código secreto (order_status),
+	// ou null quando a leitura falha.
+	async function readHeldOrder(token) {
+		if (!TOKEN_PATTERN.test(String(token || ''))) {
+			return null;
+		}
+
+		try {
+			const rows = await rpc('order_status', {tokens: [token]});
+			const row = Array.isArray(rows) ? rows.find((one) => one && one.token === token) : null;
+
+			return row && Array.isArray(row.items) && row.items.length ? row : null;
+		}
+		catch {
+			return null;
+		}
+	}
+
 	// A tentativa perdida com esse request_id, ou nada.
 	function lostAttempt(id) {
 		const saved = readAttempt() || memoryAttempt;
@@ -3183,13 +3201,36 @@
 				return;
 			}
 
-			// Um pedido recuperado (revisão M1) mostra e tira do carrinho as
-			// cartas e a entrega da tentativa perdida; o que o comprador
-			// acrescentou depois fica no carrinho.
-			const placedItems = recovering ? recovering.lostItems : items;
-			const ordered = new Set(placedItems.map((item) => item.id));
+			// Um pedido feito com o request_id de uma tentativa perdida (revisão
+			// M1) pode ser o pedido original ou um novo, com o carrinho de agora:
+			// a resposta não diz qual. O order_status diz: a tela mostra as
+			// cartas e a entrega do pedido que o servidor tem, e só elas saem do
+			// carrinho. Sem essa leitura, valem as cartas guardadas na tentativa.
+			let placedItems = items;
+			let ordered = new Set(items.map((item) => item.id));
+			let method = deliveryArgs ? 'address' : 'handoff';
+			let fee = Number(result.delivery_fee) || 0;
+
+			if (recovering) {
+				const held = await readHeldOrder(result.receipt_token);
+
+				if (held) {
+					const ids = held.items.flatMap((item) => [item.listing_id, item.bundle_id]).filter(Boolean).map(String);
+
+					placedItems = orderLines(held.items);
+					ordered = new Set(ids.length ? ids : recovering.lostItems.map((item) => item.id));
+					method = held.delivery_method === 'address' ? 'address' : 'handoff';
+					fee = Number(held.delivery_fee) || 0;
+				}
+				else {
+					placedItems = recovering.lostItems;
+					ordered = new Set(placedItems.map((item) => item.id));
+					method = recovering.lostDelivery === 'address' ? 'address' : 'handoff';
+				}
+			}
+
 			// O endereço não fica guardado no navegador: só o método e a taxa.
-			const done = {code: result.code, delivery: recovering ? (recovering.lostDelivery === 'address' ? 'address' : 'handoff') : deliveryArgs ? 'address' : 'handoff', deliveryFee: Number(result.delivery_fee) || 0, expected: recovering ? Number(result.total) : expected, items: placedItems, receiptToken: result.receipt_token || null, reservedUntil: result.reserved_until, total: Number(result.total)};
+			const done = {code: result.code, delivery: method, deliveryFee: fee, expected: recovering ? Number(result.total) : expected, items: placedItems, receiptToken: result.receipt_token || null, reservedUntil: result.reserved_until, total: Number(result.total)};
 
 			endOrderAttempt();
 			keepLastOrder(done);

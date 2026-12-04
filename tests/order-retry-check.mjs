@@ -39,13 +39,20 @@ const browser = await chromium.launch();
 // made, are a 502 HTML page. legacy: the database has no request_id argument
 // yet. past: the next new order's hold has already passed.
 function fakeServer(state, {legacy = false} = {}) {
-	const server = {calls: [], drop: 0, expired: new Set(), garble: 0, orders: new Map(), past: false};
+	const server = {calls: [], drop: 0, expired: new Set(), garble: 0, lose: 0, orders: new Map(), past: false, statusDown: false};
 
 	server.install = (context) => context.route('**/rest/v1/rpc/place_order', async (route) => {
 		const args = route.request().postDataJSON();
 		const ids = args.items || [];
 
 		server.calls.push(args);
+
+		// lose: the call never reaches the server, so nothing is made.
+		if (server.lose > 0) {
+			server.lose -= 1;
+
+			return route.abort();
+		}
 
 		if (legacy && 'request_id' in args) {
 			return route.fulfill({body: JSON.stringify({code: 'PGRST202', message: 'Could not find the function public.place_order(buyer_name, buyer_note, buyer_phone, items, request_id) in the schema cache'}), contentType: 'application/json', status: 404});
@@ -69,6 +76,7 @@ function fakeServer(state, {legacy = false} = {}) {
 			});
 			server.made = (server.made || 0) + 1;
 			order = {code: `HTR-${String(41 + server.made).padStart(4, '0')}`, receipt_token: `99999999-8888-4777-8666-${String(555555555554 + server.made)}`, reserved_until: new Date(Date.now() + (server.past ? -60e3 : 48 * 3600e3)).toISOString(), total: ids.length ? 50 : 0, ...(args.delivery ? {delivery_fee: 8} : {})};
+			Object.defineProperty(order, 'held', {enumerable: false, value: {delivery: args.delivery ? 'address' : 'handoff', ids}});
 			server.past = false;
 			server.orders.set(args.request_id || `none-${server.made}`, order);
 		}
@@ -88,6 +96,33 @@ function fakeServer(state, {legacy = false} = {}) {
 		return route.fulfill({body: JSON.stringify(order), contentType: 'application/json'});
 	});
 
+	// order_status, as the server's: each order's items (with listing_id)
+	// and its delivery method and fee.
+	server.installStatus = (context) => context.route('**/rest/v1/rpc/order_status', (route) => {
+		if (server.statusDown) {
+			return route.abort();
+		}
+
+		const {tokens} = route.request().postDataJSON();
+		const rows = [...server.orders.values()].filter((order) => tokens.includes(order.receipt_token)).map((order) => ({
+			code: order.code,
+			created_at: new Date().toISOString(),
+			delivery_fee: order.delivery_fee || 0,
+			delivery_method: order.held.delivery,
+			items: order.held.ids.map((id) => {
+				const row = state.catalog.find((one) => one.id === id);
+
+				return {bundle_id: null, bundle_name: null, card_id: row.card_id, language: row.language, listing_id: row.id, name: row.name, number: row.number, price_brl: row.price_brl, set_name: row.set_name};
+			}),
+			reserved_until: order.reserved_until,
+			status: 'pending',
+			token: order.receipt_token,
+			total: order.total,
+		}));
+
+		return route.fulfill({body: JSON.stringify(rows), contentType: 'application/json'});
+	});
+
 	return server;
 }
 
@@ -102,6 +137,7 @@ async function cartPage(state, items, options, before = null) {
 	const fake = fakeServer(state, options);
 
 	await fake.install(ctx.context);
+	await fake.installStatus(ctx.context);
 	await ctx.page.goto(`${ORIGIN}/pedido.html`);
 	await ctx.page.evaluate((list) => localStorage.setItem('hotaru.cart', JSON.stringify(list)), items.map(cartItem));
 
@@ -237,6 +273,60 @@ try {
 		assert.equal(plain(await page.locator('.order-done .order-delivery').textContent()), 'Entrega no seu endereço: R$ 8,00, já no total.', 'the original delivery');
 		assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('hotaru.cart')).map((item) => item.id)), ['c-3'], 'the newly added card stays in the cart');
 		assert.deepEqual(await savedOrders(page), ['99999999-8888-4777-8666-555555555555'], 'saved to hotaru.orders');
+		assert.deepEqual(errors, []);
+		await context.close();
+	});
+
+	await check('M1: the first call never reached the server, the cart changed: the retry with the lost id places a new order, and the done screen lists the current cart (order_status)', async () => {
+		const THREE = listing('sv-003', 'Carta Tres', {id: 'c-3', price_brl: 15});
+		const state = {catalog: [ONE, TWO, THREE], status: {}};
+		const {context, errors, fake, page} = await cartPage(state, [ONE, TWO]);
+
+		fake.lose = 1;
+		await page.click('#order-submit');
+		await lostError(page);
+		assert.equal(fake.orders.size, 0, 'nothing was made');
+		await page.click('button[aria-label="Remover Carta Dois"]');
+		await page.evaluate((item) => localStorage.setItem('hotaru.cart', JSON.stringify([...JSON.parse(localStorage.getItem('hotaru.cart')), item])), cartItem(THREE));
+		await page.reload();
+		await ready(page);
+		await page.waitForFunction(() => document.querySelectorAll('.cart-item').length === 2);
+		await page.click('#order-submit');
+		await page.locator('.order-done').waitFor();
+		assert.equal(fake.calls[1].request_id, fake.calls[0].request_id, 'the lost request_id goes first');
+		assert.deepEqual(fake.calls[1].items.sort(), ['c-1', 'c-3']);
+		const listed = await page.locator('.order-done .order-items li').allTextContents();
+
+		assert.ok(listed.length === 2 && listed.some((one) => one.includes('Carta Um')) && listed.some((one) => one.includes('Carta Tres')) && !listed.some((one) => one.includes('Carta Dois')), `the current cart's items: ${listed}`);
+		assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('hotaru.cart'))), [], 'the ordered cards leave the cart');
+		assert.deepEqual(errors, []);
+		await context.close();
+	});
+
+	await check('M1: when order_status cannot be read, a recovered order falls back to the saved items and delivery', async () => {
+		const THREE = listing('sv-003', 'Carta Tres', {id: 'c-3', price_brl: 15});
+		const state = {catalog: [ONE, TWO, THREE], delivery: ZONES, status: {}};
+		const {context, errors, fake, page} = await cartPage(state, [ONE, TWO]);
+
+		await page.check('#delivery-address');
+		await page.selectOption('#delivery-bairro', 'Boa Vista');
+		await page.fill('#delivery-street', 'Rua da Aurora');
+		await page.fill('#delivery-number', '100');
+		fake.drop = 1;
+		await page.click('#order-submit');
+		await lostError(page);
+		await page.evaluate((item) => localStorage.setItem('hotaru.cart', JSON.stringify([...JSON.parse(localStorage.getItem('hotaru.cart')), item])), cartItem(THREE));
+		await page.reload();
+		await ready(page);
+		await page.waitForFunction(() => document.querySelectorAll('.cart-item').length === 3);
+		fake.statusDown = true;
+		await page.click('#order-submit');
+		await page.locator('.order-done').waitFor();
+		const listed = await page.locator('.order-done .order-items li').allTextContents();
+
+		assert.ok(listed.length === 2 && listed[0].includes('Carta Um') && listed[1].includes('Carta Dois'), `the saved items: ${listed}`);
+		assert.equal(plain(await page.locator('.order-done .order-delivery').textContent()), 'Entrega no seu endereço: R$ 8,00, já no total.');
+		assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('hotaru.cart')).map((item) => item.id)), ['c-3']);
 		assert.deepEqual(errors, []);
 		await context.close();
 	});
