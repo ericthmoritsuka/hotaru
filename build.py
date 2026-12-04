@@ -324,6 +324,7 @@ carta = f'''
 
 <section class="wrap cartas">
   <div data-catalog="card"><p class="card-note card-loading" role="status">Carregando a carta…</p></div>
+  <noscript><p class="card-note">Esta página precisa de JavaScript. Ative-o no navegador ou escreva para <a href="mailto:hotaru.loja@gmail.com">hotaru.loja@gmail.com</a>.</p></noscript>
 </section>
 '''
 
@@ -342,6 +343,7 @@ kit = f'''
 
 <section class="wrap cartas">
   <div data-catalog="kit"><p class="card-note card-loading" role="status">Carregando o kit…</p></div>
+  <noscript><p class="card-note">Esta página precisa de JavaScript. Ative-o no navegador ou escreva para <a href="mailto:hotaru.loja@gmail.com">hotaru.loja@gmail.com</a>.</p></noscript>
 </section>
 '''
 
@@ -360,6 +362,7 @@ pedido = f'''
 
 <section class="wrap cartas">
   <div data-catalog="order"><p class="card-note card-loading" role="status">Carregando o carrinho…</p></div>
+  <noscript><p class="card-note">Esta página precisa de JavaScript. Ative-o no navegador ou escreva para <a href="mailto:hotaru.loja@gmail.com">hotaru.loja@gmail.com</a>.</p></noscript>
 </section>
 {PEDIDO_JS}
 '''
@@ -394,6 +397,7 @@ selado = f'''
 
 <section class="wrap cartas">
   <div data-catalog="sealedone"><p class="card-note card-loading" role="status">Carregando o produto…</p></div>
+  <noscript><p class="card-note">Esta página precisa de JavaScript. Ative-o no navegador ou escreva para <a href="mailto:hotaru.loja@gmail.com">hotaru.loja@gmail.com</a>.</p></noscript>
 </section>
 '''
 
@@ -478,6 +482,7 @@ meus = f'''
 
 <section class="wrap cartas">
   <div data-catalog="mine"><p class="card-note card-loading" role="status">Carregando os seus pedidos…</p></div>
+  <noscript><p class="card-note">Esta página precisa de JavaScript. Ative-o no navegador ou escreva para <a href="mailto:hotaru.loja@gmail.com">hotaru.loja@gmail.com</a>.</p></noscript>
 </section>
 {PEDIDO_JS}
 '''

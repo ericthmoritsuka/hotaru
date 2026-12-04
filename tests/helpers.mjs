@@ -53,6 +53,32 @@ const picture = (url) => {
 // answer 500), abortRpc (names whose connection drops), placeOrder (args,
 // json) => response, slow (ms), delivery (what store_delivery answers;
 // unset, the function is missing, as before store-hardening.sql v7)}
+// The stand-in's place_order, as supabase/store-hardening.sql (v8) in the
+// tracker repo: a request_id whose order is pending or paid gets that order
+// back; one whose order expired or was cancelled (state.orderStatus[code])
+// gives the id up and makes a new order with a new code.
+function standInOrder(state, args) {
+	state.orderIds = state.orderIds || new Map();
+	state.orderStatus = state.orderStatus || {};
+
+	const found = args.request_id && state.orderIds.get(args.request_id);
+
+	if (found && !['expired', 'cancelled'].includes(state.orderStatus[found.code])) {
+		return found;
+	}
+
+	state.orderSerial = (state.orderSerial || 0) + 1;
+
+	const n = state.orderSerial - 1;
+	const order = {code: `HTR-${String(42 + n).padStart(4, '0')}`, receipt_token: `99999999-8888-4777-8666-${String(555555555555 + n)}`, reserved_until: new Date(Date.now() + 48 * 3600e3).toISOString(), total: 0};
+
+	if (args.request_id) {
+		state.orderIds.set(args.request_id, order);
+	}
+
+	return order;
+}
+
 export async function stub(context, state = {}) {
 	state.calls = state.calls || [];
 	state.requests = state.requests || [];
@@ -111,7 +137,7 @@ export async function stub(context, state = {}) {
 		const answers = {
 			listing_status: () => json(Object.fromEntries(args.ids.map((id) => [id, (state.status && state.status[id]) || 'available']))),
 			order_status: () => json(state.orders || []),
-			place_order: () => (state.placeOrder ? state.placeOrder(args, json) : json({code: 'HTR-0042', receipt_token: '99999999-8888-4777-8666-555555555555', reserved_until: new Date(Date.now() + 48 * 3600e3).toISOString(), total: 0})),
+			place_order: () => (state.placeOrder ? state.placeOrder(args, json) : json(standInOrder(state, args))),
 			store_bundles: () => json(typeof state.bundles === 'function' ? state.bundles() : state.bundles || []),
 			store_delivery: () => (state.delivery ? json(state.delivery) : json({code: 'PGRST202', message: name}, 404)),
 			store_catalog: () => json(typeof state.catalog === 'function' ? state.catalog() : state.catalog || []),

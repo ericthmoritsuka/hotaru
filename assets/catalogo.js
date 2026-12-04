@@ -845,7 +845,7 @@
 		const body = await response.json().catch(() => null);
 
 		if (!response.ok) {
-			throw Object.assign(new Error((body && body.message) || `${name} ${response.status}`), {code: body && body.code});
+			throw Object.assign(new Error((body && body.message) || `${name} ${response.status}`), {code: body && body.code, nonJson: body === null, status: response.status});
 		}
 
 		return body;
@@ -2165,15 +2165,19 @@
 		try {
 			const value = JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]');
 
-			return Array.isArray(value) ? value.filter((one) => one && typeof one.token === 'string') : [];
+			return Array.isArray(value) ? value.filter((one) => one && typeof one.token === 'string' && TOKEN_PATTERN.test(one.token)) : [];
 		}
 		catch {
 			return [];
 		}
 	}
 
+	// O código secreto de um pedido é um UUID (revisão L1): só esse formato
+	// entra em Meus pedidos, e um código guardado fora dele é ignorado.
+	const TOKEN_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 	function rememberOrder(token) {
-		if (!/^[0-9a-f-]{36}$/i.test(String(token || ''))) {
+		if (!TOKEN_PATTERN.test(String(token || ''))) {
 			return;
 		}
 
@@ -2211,6 +2215,8 @@
 
 	// Envia o comprovante para o bucket privado, sob o código secreto do
 	// pedido, e o registra no pedido. Lança um erro com a mensagem a mostrar.
+	const RECEIPT_CLOSED = `Este pedido não aceita mais comprovantes. Se você já pagou, mande o comprovante para ${EMAIL} com o código do pedido.`;
+
 	async function sendReceipt(order, file) {
 		const ext = RECEIPT_TYPES[file.type];
 
@@ -2230,11 +2236,28 @@
 			method: 'POST',
 		}).catch(() => null);
 
+		// 403: o armazenamento recusou o arquivo, porque o pedido já não espera
+		// pagamento ou já recebeu três arquivos (revisão L2).
+		if (upload && upload.status === 403) {
+			throw new Error(RECEIPT_CLOSED);
+		}
+
 		if (!upload || !upload.ok) {
 			throw new Error('O comprovante não foi enviado. Confira a conexão e tente de novo, ou mande para ' + EMAIL + '.');
 		}
 
-		await rpc('attach_receipt', {path, token: order.receiptToken});
+		try {
+			await rpc('attach_receipt', {path, token: order.receiptToken});
+		}
+		catch (err) {
+			const message = String((err && err.message) || '').trim();
+
+			if (message === 'This receipt cannot be attached.' || message === 'The file has not arrived.') {
+				throw new Error(RECEIPT_CLOSED);
+			}
+
+			throw err.network ? new Error('O comprovante não foi registrado. Confira a conexão e tente de novo, ou mande para ' + EMAIL + '.') : err;
+		}
 	}
 
 	// Já pagou? Envie o comprovante: só enquanto o pedido espera pagamento.
@@ -2578,33 +2601,119 @@
 		return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 	}
 
-	function orderAttempt(items, delivery = null) {
-		const cart = items.map((item) => `${item.kind === 'kit' ? 'kit' : 'card'}:${item.id}`).sort().join(',') + (delivery ? `|entrega:${fold(delivery.bairro)}` : '');
+	// Uma tentativa vale 48 horas, o prazo de um pedido: depois disso o
+	// pedido que ela possa ter feito já venceu (revisão H1). A chave é só o
+	// carrinho: o place_order devolve um pedido existente antes de conferir
+	// a entrega, então trocar a entrega não precisa de outra tentativa
+	// (revisão M1). Uma tentativa cuja resposta se perdeu guarda as cartas
+	// em lost, e assim sobrevive a recarregar a página.
+	const ATTEMPT_MAX_MS = 48 * 60 * 60 * 1000;
 
+	function readAttempt() {
 		try {
 			const saved = JSON.parse(localStorage.getItem(ATTEMPT_KEY) || 'null');
+			const at = saved ? Date.parse(saved.at) : NaN;
 
-			if (saved && saved.cart === cart && typeof saved.id === 'string') {
-				return saved.id;
+			if (saved && typeof saved.id === 'string' && Number.isFinite(at) && Date.now() - at < ATTEMPT_MAX_MS) {
+				return saved;
+			}
+
+			if (saved) {
+				localStorage.removeItem(ATTEMPT_KEY);
 			}
 		}
 		catch {
 			// Sem armazenamento, ou mexido à mão: começa outra tentativa.
 		}
 
-		const id = newRequestId();
+		return null;
+	}
 
+	function writeAttempt(attempt) {
 		try {
-			localStorage.setItem(ATTEMPT_KEY, JSON.stringify({cart, id}));
+			localStorage.setItem(ATTEMPT_KEY, JSON.stringify(attempt));
 		}
 		catch {
 			// Sem armazenamento: a tentativa vale só nesta página.
 		}
+	}
 
-		return id;
+	let memoryAttempt = null;
+
+	// As cartas de uma tentativa cuja resposta se perdeu, ou nenhuma.
+	function lostAttemptIds() {
+		const saved = readAttempt() || memoryAttempt;
+
+		return saved && Array.isArray(saved.lost) ? new Set(saved.lost.map(String)) : new Set();
+	}
+
+	function orderAttempt(items) {
+		const cart = items.map((item) => `${item.kind === 'kit' ? 'kit' : 'card'}:${item.id}`).sort().join(',');
+		const saved = readAttempt() || memoryAttempt;
+
+		// Uma resposta perdida: o mesmo request_id primeiro, mesmo que o
+		// carrinho ou a entrega tenham mudado, para recuperar o pedido.
+		if (saved && (Array.isArray(saved.lost) || saved.cart === cart)) {
+			return saved.id;
+		}
+
+		memoryAttempt = {at: new Date().toISOString(), cart, id: newRequestId()};
+		writeAttempt(memoryAttempt);
+
+		return memoryAttempt.id;
+	}
+
+	// Guarda também as cartas inteiras e o método de entrega da primeira
+	// tentativa perdida: se o novo toque recupera esse pedido, a tela de
+	// pedido feito mostra o pedido original, não o carrinho de agora.
+	function markAttemptLost(items, id, method) {
+		const saved = readAttempt() || memoryAttempt || {at: new Date().toISOString(), cart: '', id};
+		const lost = new Set([...(Array.isArray(saved.lost) ? saved.lost : []), ...items.map((item) => item.id)]);
+		const first = Array.isArray(saved.lostItems) ? {lostDelivery: saved.lostDelivery, lostItems: saved.lostItems} : {lostDelivery: method, lostItems: items};
+
+		memoryAttempt = {...saved, ...first, id, lost: [...lost]};
+		writeAttempt(memoryAttempt);
+	}
+
+	// O pedido que o servidor guarda sob esse código secreto (order_status),
+	// ou null quando a leitura falha.
+	async function readHeldOrder(token) {
+		if (!TOKEN_PATTERN.test(String(token || ''))) {
+			return null;
+		}
+
+		try {
+			const rows = await rpc('order_status', {tokens: [token]});
+			const row = Array.isArray(rows) ? rows.find((one) => one && one.token === token) : null;
+
+			return row && Array.isArray(row.items) && row.items.length ? row : null;
+		}
+		catch {
+			return null;
+		}
+	}
+
+	// A tentativa perdida com esse request_id, ou nada.
+	function lostAttempt(id) {
+		const saved = readAttempt() || memoryAttempt;
+
+		return saved && saved.id === id && Array.isArray(saved.lostItems) ? saved : null;
+	}
+
+	function clearAttemptLost() {
+		const saved = readAttempt() || memoryAttempt;
+
+		if (saved && saved.lost) {
+			const {lost, lostDelivery, lostItems, ...rest} = saved;
+
+			memoryAttempt = rest;
+			writeAttempt(rest);
+		}
 	}
 
 	function endOrderAttempt() {
+		memoryAttempt = null;
+
 		try {
 			localStorage.removeItem(ATTEMPT_KEY);
 		}
@@ -2617,17 +2726,35 @@
 	// com request_id (supabase/store-hardening.sql, versão 4) responde que
 	// não há função com esse argumento (PGRST202): então fecha sem ele, como
 	// antes.
+	// Um 5xx ou uma resposta que não é JSON vale como resposta perdida
+	// (revisão M1): o pedido pode ter sido registrado.
+	const asLost = (err) => (err && !err.network && (err.status >= 500 || err.nonJson) ? Object.assign(new Error('place_order: resposta ilegível'), {network: true, cause: err}) : err);
+
 	async function placeOrder(args, requestId) {
+		let result;
+
 		try {
-			return await rpc('place_order', {...args, request_id: requestId});
+			result = await rpc('place_order', {...args, request_id: requestId});
 		}
 		catch (err) {
 			if (err && err.code === 'PGRST202') {
-				return rpc('place_order', args);
+				try {
+					result = await rpc('place_order', args);
+				}
+				catch (again) {
+					throw asLost(again);
+				}
 			}
-
-			throw err;
+			else {
+				throw asLost(err);
+			}
 		}
+
+		if (!result || typeof result !== 'object') {
+			throw Object.assign(new Error('place_order: resposta vazia'), {network: true});
+		}
+
+		return result;
 	}
 
 	// A entrega por bairro (plano do card tracker, plans/hotaru-delivery-
@@ -2759,15 +2886,15 @@
 		});
 
 		const OFFLINE = 'Não foi possível conferir as cartas agora. Tente de novo em instantes.';
-		// As cartas de um pedido cuja resposta se perdeu (revisão M3). A
-		// conferência as vê reservadas, talvez pelo próprio pedido, e por isso
-		// elas continuam valendo para um novo toque em Fechar pedido, com o
-		// mesmo request_id, enquanto o carrinho tiver exatamente as mesmas.
-		let lost = null;
+		// As cartas de um pedido cuja resposta se perdeu (revisões M3 e M1).
+		// A conferência as vê reservadas, talvez pelo próprio pedido, e por
+		// isso elas continuam valendo para um novo toque em Fechar pedido, com
+		// o mesmo request_id, mesmo depois de recarregar a página ou mudar o
+		// carrinho ou a entrega. Ficam guardadas na tentativa (ATTEMPT_KEY).
 		const lostIds = () => {
-			const cart = readCart();
+			const lost = lostAttemptIds();
 
-			return lost && cart.length === lost.length && lost.every((one) => cart.some((item) => item.id === one.id)) ? new Set(lost.map((one) => one.id)) : new Set();
+			return new Set(readCart().map((item) => item.id).filter((id) => lost.has(id)));
 		};
 		const freeItems = () => {
 			const kept = lostIds();
@@ -2999,7 +3126,7 @@
 			busy = true;
 			draw();
 
-			const retry = lostIds().size > 0;
+			const retry = lostAttemptIds().size > 0;
 			const fresh = retry ? {changed: 0, ok: true} : await check();
 			const items = freeItems();
 
@@ -3023,6 +3150,8 @@
 			const subtotal = Math.round(items.reduce((sum, item) => sum + item.price, 0) * 100) / 100;
 			const expected = Math.round((subtotal + (deliveryArgs ? deliveryFee(chosenZone(), subtotal, delivery.freeAbove) : 0)) * 100) / 100;
 			let result;
+			const requestId = orderAttempt(items);
+			const recovering = lostAttempt(requestId);
 
 			try {
 				result = await placeOrder({
@@ -3034,18 +3163,22 @@
 					// A retirada em mãos não manda nada, como antes da entrega:
 					// assim um banco sem a versão 7 continua aceitando o pedido.
 					...(deliveryArgs ? {delivery: deliveryArgs} : {}),
-				}, orderAttempt(items, deliveryArgs));
+				}, requestId);
 			}
 			catch (err) {
 				busy = false;
-				lost = err && err.network ? items : null;
+
+				if (err && err.network) {
+					markAttemptLost(items, requestId, deliveryArgs ? 'address' : 'handoff');
+				}
+
 				formError.textContent = orderErrorText(err);
 				draw();
 
 				return;
 			}
 
-			lost = null;
+			clearAttemptLost();
 
 			if (result && (Array.isArray(result.unavailable) || Array.isArray(result.unavailable_kits))) {
 				busy = false;
@@ -3055,9 +3188,49 @@
 				return;
 			}
 
-			const ordered = new Set(items.map((item) => item.id));
+			// Um pedido cujo prazo já passou nunca aparece como fechado (revisão
+			// H1): o carrinho fica como está.
+			if (!(Date.parse(result.reserved_until) > Date.now())) {
+				busy = false;
+				endOrderAttempt();
+				// No aviso de erro, que a conferência abaixo não sobrescreve.
+				formError.textContent = `Esse pedido venceu: o prazo para pagar acabou e as cartas voltaram para o catálogo. Elas continuam no seu carrinho: feche o pedido de novo. Dúvidas? Escreva para ${EMAIL}.`;
+				draw();
+				check();
+
+				return;
+			}
+
+			// Um pedido feito com o request_id de uma tentativa perdida (revisão
+			// M1) pode ser o pedido original ou um novo, com o carrinho de agora:
+			// a resposta não diz qual. O order_status diz: a tela mostra as
+			// cartas e a entrega do pedido que o servidor tem, e só elas saem do
+			// carrinho. Sem essa leitura, valem as cartas guardadas na tentativa.
+			let placedItems = items;
+			let ordered = new Set(items.map((item) => item.id));
+			let method = deliveryArgs ? 'address' : 'handoff';
+			let fee = Number(result.delivery_fee) || 0;
+
+			if (recovering) {
+				const held = await readHeldOrder(result.receipt_token);
+
+				if (held) {
+					const ids = held.items.flatMap((item) => [item.listing_id, item.bundle_id]).filter(Boolean).map(String);
+
+					placedItems = orderLines(held.items);
+					ordered = new Set(ids.length ? ids : recovering.lostItems.map((item) => item.id));
+					method = held.delivery_method === 'address' ? 'address' : 'handoff';
+					fee = Number(held.delivery_fee) || 0;
+				}
+				else {
+					placedItems = recovering.lostItems;
+					ordered = new Set(placedItems.map((item) => item.id));
+					method = recovering.lostDelivery === 'address' ? 'address' : 'handoff';
+				}
+			}
+
 			// O endereço não fica guardado no navegador: só o método e a taxa.
-			const done = {code: result.code, delivery: deliveryArgs ? 'address' : 'handoff', deliveryFee: Number(result.delivery_fee) || 0, expected, items, receiptToken: result.receipt_token || null, reservedUntil: result.reserved_until, total: Number(result.total)};
+			const done = {code: result.code, delivery: method, deliveryFee: fee, expected: recovering ? Number(result.total) : expected, items: placedItems, receiptToken: result.receipt_token || null, reservedUntil: result.reserved_until, total: Number(result.total)};
 
 			endOrderAttempt();
 			keepLastOrder(done);
