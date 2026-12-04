@@ -1695,7 +1695,7 @@ a.tcard:focus-visible { outline: 3px solid var(--lime); outline-offset: 4px; }
 
 /* O espaço que a lista vai ocupar, para ela não empurrar o resto da página
    quando chega. */
-[data-catalog="all"] .card-loading, [data-catalog="sealed"] .card-loading { min-height: 70vh; }
+[data-catalog="all"] .card-loading, [data-catalog="kits"] .card-loading, [data-catalog="sealed"] .card-loading { min-height: 70vh; }
 
 .notfound-actions { display: flex; flex-wrap: wrap; gap: 14px; }
 
