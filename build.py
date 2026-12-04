@@ -67,7 +67,13 @@ SITE = "https://lojahotaru.com.br"
 DESCRIPTION = "HOTARU, loja virtual de cartas colecionáveis: cartas avulsas e selados."
 
 
-def page(name, title, body, active=None, desc=None, noindex=False, base=None):
+# As páginas que entram no sitemap.xml: as que um buscador deve listar. Carta,
+# kit, selado e post são moldes lidos pela query string (carta.html?c=...), o
+# carrinho e os pedidos são de cada comprador, e o 404 e o admin ficam fora.
+SITEMAP = []
+
+
+def page(name, title, body, active=None, desc=None, noindex=False, base=None, template=False, ld=None):
     # Toda página carrega o catálogo: o link Carrinho do cabeçalho conta as
     # cartas do carrinho. O conteúdo vai dentro de <main>, e o link "Pular
     # para o conteúdo" é a primeira parada do teclado.
@@ -77,6 +83,14 @@ def page(name, title, body, active=None, desc=None, noindex=False, base=None):
         extra += f'<base href="{base}">\n'
     if noindex:
         extra += '<meta name="robots" content="noindex">\n'
+    # Um molde (carta.html?c=...) não ganha canonical: apontar para a URL sem a
+    # query diria ao buscador que todas as cartas são a mesma página.
+    if not (template or noindex or name == "admin"):
+        extra += f'<link rel="canonical" href="{url}">\n'
+    if not (noindex or template) and name not in ("pedido", "meus-pedidos", "admin"):
+        SITEMAP.append(url)
+    if ld:
+        extra += f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>\n'
     head = (part("head")
             .replace("{{HEAD_EXTRA}}", extra)
             .replace("{{TITLE}}", title)
@@ -257,8 +271,24 @@ home = f'''
 
 '''
 
+# Dados estruturados da loja (schema.org), para o buscador saber quem é a
+# HOTARU. As cartas e os selados não ganham Product aqui: eles são lidos do
+# Supabase no navegador, e o HTML estático não sabe quais estão à venda.
+STORE_LD = {
+    "@context": "https://schema.org",
+    "@type": "OnlineStore",
+    "name": "HOTARU",
+    "url": f"{SITE}/",
+    "logo": f"{SITE}/assets/logo-card.png",
+    "image": f"{SITE}/assets/og-image.jpg",
+    "description": "Cartas avulsas de Pokémon TCG e alguns selados, direto da coleção do Eric. Loja virtual de Recife/PE.",
+    "slogan": "Brilhe em novos universos",
+    "address": {"@type": "PostalAddress", "addressLocality": "Recife", "addressRegion": "PE", "addressCountry": "BR"},
+    "sameAs": [YT],
+}
+
 page("index", "HOTARU | Cartas colecionáveis e selados | Loja virtual", home, "index.html",
-     desc="Cartas avulsas de Pokémon TCG e alguns selados, direto da coleção do Eric. Loja virtual de Recife/PE.")
+     desc="Cartas avulsas de Pokémon TCG e alguns selados, direto da coleção do Eric. Loja virtual de Recife/PE.", ld=STORE_LD)
 print("index.html")
 
 
@@ -298,7 +328,7 @@ carta = f'''
 '''
 
 page("carta", "Carta | HOTARU", carta, "avulsas.html",
-     desc="Uma carta avulsa de Pokémon TCG à venda na HOTARU.")
+     desc="Uma carta avulsa de Pokémon TCG à venda na HOTARU.", template=True)
 print("carta.html")
 
 # Um kit (Eric, 2026-11-25): várias cartas vendidas juntas, montado na tela
@@ -316,7 +346,7 @@ kit = f'''
 '''
 
 page("kit", "Kit | HOTARU", kit, "avulsas.html",
-     desc="Um kit de cartas de Pokémon TCG vendidas juntas na HOTARU, por menos do que separadas.")
+     desc="Um kit de cartas de Pokémon TCG vendidas juntas na HOTARU, por menos do que separadas.", template=True)
 print("kit.html")
 
 pedido = f'''
@@ -368,7 +398,7 @@ selado = f'''
 '''
 
 page("selado", "Selado | HOTARU", selado, "selados.html",
-     desc="Um produto lacrado de Pokémon TCG à venda na HOTARU.")
+     desc="Um produto lacrado de Pokémon TCG à venda na HOTARU.", template=True)
 print("selado.html")
 
 # --------------------------------------------------------------------------
@@ -408,7 +438,7 @@ post = f'''
 '''
 
 page("post", "Blog | HOTARU", post, "blog.html",
-     desc="Um texto do blog da HOTARU, sobre Pokémon TCG e coleção.")
+     desc="Um texto do blog da HOTARU, sobre Pokémon TCG e coleção.", template=True)
 print("post.html")
 
 # A administração dos selados, dos destaques e do blog: só para o Eric, sem
@@ -638,5 +668,16 @@ naofound = f'''
 '''
 
 page("404", "Página não encontrada | HOTARU", naofound, desc="Esta página não existe na HOTARU.", noindex=True, base="/")
+
+# O sitemap e o robots.txt saem das páginas geradas acima, então uma página
+# nova entra sozinha. O admin já tem noindex e não precisa de Disallow.
+(ROOT / "sitemap.xml").write_text(
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    + "".join(f"  <url><loc>{u}</loc></url>\n" for u in SITEMAP)
+    + "</urlset>\n", encoding="utf-8")
+(ROOT / "robots.txt").write_text(
+    "User-agent: *\nAllow: /\n\n" f"Sitemap: {SITE}/sitemap.xml\n", encoding="utf-8")
+print("sitemap.xml, robots.txt")
 
 print("ok")
