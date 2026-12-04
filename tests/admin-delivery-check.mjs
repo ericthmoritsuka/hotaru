@@ -109,7 +109,7 @@ try {
 		await page.click('#admin-tab-entrega');
 		await page.locator('.admin-zone').first().waitFor();
 		assert.deepEqual(await rows(page), ['Boa Vista | Zona 1 · R$ 8,00', 'Pina | Zona 2 · R$ 12,00 · desligado']);
-		assert.equal(plain(await page.locator('.admin-head h2').textContent()), 'Bairros (1 ligados de 2)');
+		assert.equal(plain(await page.locator('.admin-head h2').textContent()), 'Bairros (1 ligado de 2)');
 	});
 
 	await check('Novo bairro adds a zone, and a fee of 0 is grátis', async () => {
