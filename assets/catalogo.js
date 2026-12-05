@@ -2411,6 +2411,15 @@
 			? 'Depois de pagar, é só aguardar: o Eric confere o pagamento. As cartas vão ser entregues no endereço que você informou. Antes de sair para a entrega, a gente avisa você pelo telefone que você deixou.'
 			: 'Depois de pagar, é só aguardar: o Eric confere o pagamento e combina a entrega com você pelo telefone que você deixou.') + ' Sem pagamento até o prazo, o pedido é cancelado e as cartas voltam para o catálogo.';
 
+	// Na última hora do prazo, sem comprovante enviado, um aviso acima do
+	// Pix: um Pix pago no último minuto sem comprovante pode vencer antes de
+	// o Eric ver.
+	function lastHourNote(order) {
+		const left = Date.parse(order.reservedUntil) - Date.now();
+
+		return !order.receiptSent && left > 0 && left <= 3600e3 ? el('p', {class: 'pix-hurry'}, 'Faltam menos de 1 hora: pague e envie o comprovante agora para garantir as cartas.') : null;
+	}
+
 	// O pedido fechado: o código, o total, o prazo e o Pix.
 	function confirmation(order) {
 		return el('div', {class: 'order-done'},
@@ -2420,6 +2429,7 @@
 			deliveryText(order) ? el('p', {class: 'order-delivery'}, deliveryText(order)) : null,
 			Number.isFinite(order.expected) && Math.abs(order.total - order.expected) > 0.004 ? el('p', {class: 'cart-changed'}, `O total ficou em ${brl(order.total)}, e não em ${brl(order.expected)} como no carrinho: um preço mudou antes de o pedido fechar.`) : null,
 			el('p', null, `Pague com Pix até ${when(order.reservedUntil)}. Até lá, as cartas ficam reservadas para você.`),
+			lastHourNote(order),
 			pixBlock(order),
 			receiptBox(order),
 			el('p', {class: 'order-after'}, afterPayText(order)),
@@ -2948,11 +2958,79 @@
 			);
 		}
 
-		// O último pedido, enquanto o prazo para pagar não acabou.
+		// O que o servidor diz do último pedido (order_status, como em Meus
+		// pedidos): undefined enquanto não respondeu, null quando a leitura
+		// falhou ou não achou o pedido.
+		let lastState;
+		const lastSlot = el('div', {class: 'order-last'});
+
+		async function checkLastOrder() {
+			const last = readLastOrder();
+			const token = last && last.receiptToken;
+
+			if (!last || !TOKEN_PATTERN.test(String(token || ''))) {
+				lastState = null;
+				drawLast();
+
+				return;
+			}
+
+			try {
+				const rows = await rpc('order_status', {tokens: [token]});
+				const row = Array.isArray(rows) ? rows.find((one) => one && one.token === token) : null;
+
+				lastState = row ? fromServer(row) : null;
+			}
+			catch {
+				lastState = null;
+			}
+
+			drawLast();
+			draw();
+		}
+
+		// O último pedido, enquanto espera pagamento. Com a resposta do
+		// servidor, só enquanto ele diz pending, e com o prazo dele: um pedido
+		// com comprovante pode passar do prazo esperando o Eric. Sem resposta,
+		// enquanto o prazo guardado não acabou.
 		function openOrder() {
 			const last = readLastOrder();
 
-			return last && Date.parse(last.reservedUntil) > Date.now() ? last : null;
+			if (!last || lastState === undefined) {
+				return null;
+			}
+
+			if (lastState && lastState.code === last.code) {
+				return lastState.status === 'pending' ? {...last, receiptSent: Boolean(last.receiptSent || lastState.receiptSent), reservedUntil: lastState.reservedUntil || last.reservedUntil} : null;
+			}
+
+			return Date.parse(last.reservedUntil) > Date.now() ? last : null;
+		}
+
+		// O último pedido que o servidor diz que já não espera pagamento
+		// (pago, entregue, cancelado, vencido): o estado em uma linha, no
+		// lugar do Pix, enquanto o prazo guardado não acabou.
+		function closedOrder() {
+			const last = readLastOrder();
+
+			if (!last || !lastState || lastState.code !== last.code || lastState.status === 'pending' || !(Date.parse(last.reservedUntil) > Date.now())) {
+				return null;
+			}
+
+			const text = (lastState.status === 'paid' && lastState.delivery === 'address' ? PAID_ADDRESS_TEXT : STATUS_TEXT[lastState.status]) || STATUS_TEXT.expired;
+
+			return el('p', {class: 'order-closed'}, `Pedido ${last.code}: ${text} `, el('a', {href: 'meus-pedidos.html'}, 'Meus pedidos'));
+		}
+
+		// Acima do carrinho: o pedido esperando pagamento, ou o estado dele.
+		// Só muda quando o servidor responde, para não fechar o Pix aberto.
+		function drawLast() {
+			const last = openOrder();
+
+			lastSlot.replaceChildren(last ? el('details', {class: 'order-open'},
+				el('summary', null, `Pedido ${last.code} aguardando pagamento: ver o Pix`),
+				confirmation(last)
+			) : closedOrder() || '');
 		}
 
 		function draw() {
@@ -2964,7 +3042,7 @@
 				const last = openOrder();
 				const open = Boolean(last);
 
-				root.replaceChildren(...(open ? [confirmation(last)] : [message('Seu carrinho está vazio.'), el('a', {class: 'btn btn-navy', href: 'avulsas.html'}, 'Ver as cartas à venda')]));
+				root.replaceChildren(...(open ? [confirmation(last)] : [closedOrder() || '', message('Seu carrinho está vazio.'), el('a', {class: 'btn btn-navy', href: 'avulsas.html'}, 'Ver as cartas à venda')]));
 
 				return;
 			}
@@ -3011,13 +3089,8 @@
 			if (!root.contains(form)) {
 				// Um pedido esperando pagamento fica à mão acima do carrinho, para
 				// o Pix não se perder quando sobram cartas nele.
-				const last = openOrder();
-
 				root.replaceChildren(
-					last ? el('details', {class: 'order-open'},
-						el('summary', null, `Pedido ${last.code} aguardando pagamento: ver o Pix`),
-						confirmation(last)
-					) : '',
+					lastSlot,
 					noticeLine,
 					list,
 					clean,
@@ -3243,6 +3316,7 @@
 			endOrderAttempt();
 			keepLastOrder(done);
 			rememberOrder(done.receiptToken);
+			drawLast();
 			writeCart(readCart().filter((item) => !ordered.has(item.id)));
 			busy = false;
 			stopTimer();
@@ -3252,6 +3326,7 @@
 
 		draw();
 		check();
+		checkLastOrder();
 		readDelivery().then((found) => {
 			delivery = found;
 			drawDelivery();
@@ -3338,8 +3413,12 @@
 	}
 
 	function mineCard(order) {
-		const open = order.status === 'pending' && Date.parse(order.reservedUntil) > Date.now();
-		const state = open ? `Aguardando pagamento · ${leftText(order.reservedUntil)}` : (order.status === 'paid' && order.delivery === 'address' ? PAID_ADDRESS_TEXT : STATUS_TEXT[order.status]) || STATUS_TEXT.expired;
+		// Enquanto o servidor diz pending, o pedido segue aberto, mesmo depois
+		// do prazo: um comprovante enviado espera a conferência do Eric. Só o
+		// estado do servidor o fecha.
+		const open = order.status === 'pending';
+		const late = !(Date.parse(order.reservedUntil) > Date.now());
+		const state = open ? (late ? (order.receiptSent ? 'Comprovante enviado: aguardando a conferência do Eric.' : 'Aguardando pagamento') : `Aguardando pagamento · ${leftText(order.reservedUntil)}`) : (order.status === 'paid' && order.delivery === 'address' ? PAID_ADDRESS_TEXT : STATUS_TEXT[order.status]) || STATUS_TEXT.expired;
 
 		return el('article', {class: `mine-order mine-${open ? 'pending' : order.status}`, id: `mine-${order.code}`},
 			el('div', {class: 'mine-head'},
@@ -3351,6 +3430,7 @@
 			el('p', {class: 'order-total'}, `Total: ${brl(order.total)}`),
 			deliveryText(order) ? el('p', {class: 'order-delivery'}, deliveryText(order)) : null,
 			open ? el('p', null, `Pague com Pix até ${when(order.reservedUntil)}.`) : null,
+			open ? lastHourNote(order) : null,
 			open ? pixBlock(order) : null,
 			open ? receiptBox(order) : null,
 			linkBlock(order)
