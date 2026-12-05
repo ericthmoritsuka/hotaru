@@ -8,7 +8,8 @@
 // reserved_until, even past it (a receipt waiting for Eric); a cancelled or
 // paid order shows its state in one line and no Pix, with or without cards in
 // the cart; when order_status cannot be read, the saved order shows as
-// before; in the last hour, with no receipt, the cart and Meus pedidos warn
+// before; Meus pedidos keeps a pending order open past its deadline and
+// closes it only on the server's status; in the last hour, with no receipt, the cart and Meus pedidos warn
 // above the Pix, and not earlier or after a receipt.
 //
 // Run: python3 build.py && PLAYWRIGHT=/path/to/node_modules/playwright node tests/last-order-check.mjs
@@ -106,6 +107,30 @@ try {
 			assert.deepEqual(ctx.errors, []);
 			await ctx.context.close();
 		}
+	});
+
+	await check('M1: Meus pedidos keeps a pending order past its deadline open, with the receipt state, not Vencido', async () => {
+		const ctx = await open(browser, {height: 844, width: 390}, {orders: [row({receipt_at: '2026-12-02T00:00:00Z', reserved_until: inMinutes(-10)})]});
+
+		await ctx.page.goto(`${ORIGIN}/meus-pedidos.html?p=${TOKEN}`);
+		await ctx.page.locator('.mine-order').waitFor();
+		assert.equal(await ctx.page.locator('.mine-order.mine-pending').count(), 1);
+		assert.equal(plain(await ctx.page.locator('.mine-state').textContent()), 'Comprovante enviado: aguardando a conferência do Eric.');
+		assert.match(plain(await ctx.page.locator('.mine-order').textContent()), /Comprovante enviado\. O Eric confere o pagamento/);
+		assert.equal(await ctx.page.locator('.pix-code').count(), 1);
+		assert.doesNotMatch(plain(await ctx.page.locator('.mine-order').textContent()), /Vencido/);
+		assert.deepEqual(ctx.errors, []);
+		await ctx.context.close();
+	});
+
+	await check('M1: Meus pedidos shows a server-expired order as Vencido, with no Pix', async () => {
+		const ctx = await open(browser, {height: 844, width: 390}, {orders: [row({status: 'expired', reserved_until: inMinutes(-10)})]});
+
+		await ctx.page.goto(`${ORIGIN}/meus-pedidos.html?p=${TOKEN}`);
+		await ctx.page.locator('.mine-order').waitFor();
+		assert.match(plain(await ctx.page.locator('.mine-state').textContent()), /^Vencido/);
+		assert.equal(await ctx.page.locator('.pix-code').count(), 0);
+		await ctx.context.close();
 	});
 
 	await check('M2: Meus pedidos warns in the last hour, not two hours out, and not after a receipt', async () => {

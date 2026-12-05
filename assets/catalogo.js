@@ -3413,8 +3413,12 @@
 	}
 
 	function mineCard(order) {
-		const open = order.status === 'pending' && Date.parse(order.reservedUntil) > Date.now();
-		const state = open ? `Aguardando pagamento · ${leftText(order.reservedUntil)}` : (order.status === 'paid' && order.delivery === 'address' ? PAID_ADDRESS_TEXT : STATUS_TEXT[order.status]) || STATUS_TEXT.expired;
+		// Enquanto o servidor diz pending, o pedido segue aberto, mesmo depois
+		// do prazo: um comprovante enviado espera a conferência do Eric. Só o
+		// estado do servidor o fecha.
+		const open = order.status === 'pending';
+		const late = !(Date.parse(order.reservedUntil) > Date.now());
+		const state = open ? (late ? (order.receiptSent ? 'Comprovante enviado: aguardando a conferência do Eric.' : 'Aguardando pagamento') : `Aguardando pagamento · ${leftText(order.reservedUntil)}`) : (order.status === 'paid' && order.delivery === 'address' ? PAID_ADDRESS_TEXT : STATUS_TEXT[order.status]) || STATUS_TEXT.expired;
 
 		return el('article', {class: `mine-order mine-${open ? 'pending' : order.status}`, id: `mine-${order.code}`},
 			el('div', {class: 'mine-head'},
