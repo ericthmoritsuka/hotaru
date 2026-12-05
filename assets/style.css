@@ -1799,3 +1799,5 @@ a.tcard:focus-visible { outline: 3px solid var(--lime); outline-offset: 4px; }
 [data-catalog="card"]:has(> .card-loading),
 [data-catalog="kit"]:has(> .card-loading),
 [data-catalog="sealedone"]:has(> .card-loading) { min-height: 100vh; }
+.pix-hurry { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: #fdf1e7; border: 1px solid #e3b08a; font-size: 0.9rem; font-weight: 600; color: #8a2b1a; }
+.order-closed { margin: 0 0 20px; padding: 12px 14px; border-radius: 12px; background: #fff; border: 1px solid var(--gold); }
