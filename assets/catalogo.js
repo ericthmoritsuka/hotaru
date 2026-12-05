@@ -2575,6 +2575,7 @@
 		'The reference point holds up to 120 characters.': 'O ponto de referência leva até 120 caracteres.',
 		'The shop is holding too many unpaid orders right now. Try again later.': 'A loja está com muitos pedidos esperando pagamento agora. Tente de novo mais tarde.',
 		'This connection already has orders waiting for payment. Pay one of them first.': 'Esta conexão já tem pedidos esperando o Pix. Pague um deles antes de fazer outro.',
+		'This connection is holding too many cards in unpaid orders. Pay one of them first.': 'Esta conexão já está segurando cartas demais em pedidos sem pagamento. Pague um deles antes de fazer outro.',
 		'This phone already has orders waiting for payment. Pay one of them first.': 'Este telefone já tem um pedido esperando o Pix. Pague esse pedido antes de fazer outro.',
 		'Type a name of up to 80 characters.': 'Escreva um nome de até 80 caracteres.',
 		'Type a phone number of up to 40 characters.': 'Escreva um WhatsApp ou telefone de até 40 caracteres.',
