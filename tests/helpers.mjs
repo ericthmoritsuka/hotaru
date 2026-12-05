@@ -49,7 +49,8 @@ const picture = (url) => {
 };
 
 // state: {catalog, bundles, sealed, featured, posts, status (id => status),
-// dex (set => {card id: [numbers]}), calls (filled), failRpc (names that
+// dex (set => {card id: [numbers]}), thumbs ('missing' answers the
+// .low.webp thumbnails 404), calls (filled), failRpc (names that
 // answer 500), abortRpc (names whose connection drops), placeOrder (args,
 // json) => response, slow (ms), delivery (what store_delivery answers;
 // unset, the function is missing, as before store-hardening.sql v7)}
@@ -91,6 +92,14 @@ export async function stub(context, state = {}) {
 		}
 
 		state.requests.push(url);
+
+		// The grid thumbnails (the <name>.low.webp copies beside tcgdex, own, and
+		// sealed photos); thumbs:
+		// 'missing' answers them 404, as before the tracker made them, so the
+		// page falls back to the full photo.
+		if (url.startsWith(`${SUPABASE}/storage/`) && /\.low\.webp$/.test(url) && state.thumbs === 'missing') {
+			return route.fulfill({body: '{"error":"not_found"}', contentType: 'application/json', status: 404});
+		}
 
 		if (url.startsWith(`${SUPABASE}/storage/`)) {
 			return route.fulfill({body: picture(url), contentType: 'image/svg+xml'});

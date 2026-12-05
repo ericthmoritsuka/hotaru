@@ -125,7 +125,7 @@ try {
 		assert.equal(await text(mixed.locator('.card-set')), 'Sprigatito · Booster Box Teste');
 		assert.equal(await text(duo.locator('.kind')), 'Kit · 2 cartas');
 		assert.equal(await mixed.locator('.kit-fan img').count(), 2);
-		assert.ok(pictures.some((url) => url.endsWith(`/storage/v1/object/public/store/sealed/${BOX}/caixa.jpg`)), 'the product photo is read from the store bucket');
+		assert.ok(pictures.some((url) => url.endsWith(`/storage/v1/object/public/store/sealed/${BOX}/caixa.low.webp`)), 'the product photo is read from the store bucket, as its small copy');
 		await noSideways(page, 'avulsas');
 	});
 
@@ -141,7 +141,7 @@ try {
 		assert.equal(await box.locator('.kit-card-name a').getAttribute('href'), `selado.html?id=${BOX}`);
 		assert.equal(await text(box.locator('.kit-card-meta')), 'Selado · Booster Box · Português');
 		assert.equal(await text(box.locator('.kit-card-alone')), 'Separado: R$ 50,00');
-		assert.match(await box.locator('img').getAttribute('src'), new RegExp(`/storage/v1/object/public/store/sealed/${BOX}/caixa\\.jpg$`));
+		assert.match(await box.locator('img').getAttribute('src'), new RegExp(`/storage/v1/object/public/store/sealed/${BOX}/caixa\\.low\\.webp$`));
 		assert.match(await page.locator('.kit-cards .kit-card:not(.kit-sealed) .kit-card-name a').getAttribute('href'), /^carta\.html\?c=mep-001/);
 		assert.equal(await text(page.locator('.kit-saving')), 'Separados, os itens custam R$ 55,00: no kit, você economiza R$ 5,50.');
 		await noSideways(page, 'kit.html');
