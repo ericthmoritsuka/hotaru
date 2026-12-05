@@ -200,6 +200,9 @@ function productForm(product, {onDone}) {
 	// Fotos já no bucket (caminhos) e novas, ainda no aparelho ({file, url}).
 	let photos = isNew ? [] : [...(product.photos || [])];
 	let busy = false;
+	// A quantidade à venda que o servidor tinha da última vez que o
+	// formulário leu: o expected_available do save_product.
+	let expected = isNew ? null : product.available;
 
 	const name = el('input', {id: 'admin-name', maxlength: 120, required: true, type: 'text', value: isNew ? '' : product.name});
 	const category = el('input', {id: 'admin-category', list: 'admin-categories', maxlength: 40, type: 'text', value: isNew ? '' : product.category || ''});
@@ -325,7 +328,7 @@ function productForm(product, {onDone}) {
 				// A quantidade que o formulário carregou: se alguém comprou
 				// enquanto ele estava aberto, o servidor aplica só a diferença
 				// digitada (supabase/store-hardening.sql, H3).
-				...(isNew ? {} : {expected_available: product.available}),
+				...(isNew ? {} : {expected_available: expected}),
 			}});
 
 			if (error) {
@@ -335,7 +338,42 @@ function productForm(product, {onDone}) {
 			onDone(data);
 		}
 		catch (err) {
-			status.textContent = `Não foi salvo. ${err.message || err}`;
+			const problem = `Não foi salvo. ${err.message || err}`;
+
+			if (isNew) {
+				status.textContent = problem;
+				busy = false;
+				save.disabled = false;
+
+				return;
+			}
+
+			// A resposta pode ter se perdido com a mudança já feita: antes de
+			// salvar de novo, lê a quantidade de agora, senão a diferença
+			// digitada entraria duas vezes (2 para 3 viraria 4).
+			status.textContent = `${problem} Recarregando o valor do servidor…`;
+
+			let fresh = null;
+
+			try {
+				const {data, error} = await client.rpc('store_products_admin');
+
+				fresh = !error && Array.isArray(data) ? data.find((one) => one.id === id) || null : null;
+			}
+			catch {
+				// Sem conexão: fica sem o valor, e o Salvar espera.
+			}
+
+			if (!fresh) {
+				status.textContent = `${problem} Não foi possível recarregar o valor do servidor: toque em Voltar e abra o produto de novo.`;
+				busy = false;
+
+				return;
+			}
+
+			expected = fresh.available;
+			quantity.value = String(fresh.available);
+			status.textContent = `${problem} Confira: o valor foi recarregado do servidor.`;
 			busy = false;
 			save.disabled = false;
 		}
