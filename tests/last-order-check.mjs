@@ -9,7 +9,8 @@
 // paid order shows its state in one line and no Pix, with or without cards in
 // the cart; when order_status cannot be read, the saved order shows as
 // before; Meus pedidos keeps a pending order open past its deadline and
-// closes it only on the server's status; in the last hour, with no receipt, the cart and Meus pedidos warn
+// closes it only on the server's status; an order that expired with a
+// receipt (store script v10, 7 days) says the receipt was not confirmed; in the last hour, with no receipt, the cart and Meus pedidos warn
 // above the Pix, and not earlier or after a receipt.
 //
 // Run: python3 build.py && PLAYWRIGHT=/path/to/node_modules/playwright node tests/last-order-check.mjs
@@ -131,6 +132,31 @@ try {
 		assert.match(plain(await ctx.page.locator('.mine-state').textContent()), /^Vencido/);
 		assert.equal(await ctx.page.locator('.pix-code').count(), 0);
 		await ctx.context.close();
+	});
+
+	// Store script v10 (Eric, 2026-12-10): a receipt holds an order at most
+	// 7 days; one that lapsed so says the receipt was not confirmed, not
+	// that the payment never came, on Meus pedidos and on the cart page.
+	await check('v10: an order that expired with a receipt says the receipt was not confirmed in 7 days', async () => {
+		const RECEIPT = 'Vencido: o comprovante não foi confirmado em 7 dias, e as cartas voltaram para o catálogo. Fale com o Eric se você já pagou.';
+		const ctx = await open(browser, {height: 844, width: 390}, {orders: [row({receipt_at: '2026-12-02T00:00:00Z', status: 'expired', reserved_until: inMinutes(-10)})]});
+
+		await ctx.page.goto(`${ORIGIN}/meus-pedidos.html?p=${TOKEN}`);
+		await ctx.page.locator('.mine-order').waitFor();
+		assert.equal(plain(await ctx.page.locator('.mine-state').textContent()), RECEIPT);
+		assert.deepEqual(ctx.errors, []);
+		await ctx.context.close();
+
+		const cart = await cartPage({orders: [row({receipt_at: '2026-12-02T00:00:00Z', status: 'expired'})]});
+
+		assert.match(await text(cart.page), new RegExp(`Pedido HTR-0042: ${RECEIPT.replace(/[.]/g, '\\.')}`));
+		assert.equal(await cart.page.locator('.pix-code').count(), 0);
+		await cart.context.close();
+
+		const plainExpired = await cartPage({orders: [row({status: 'expired'})]});
+
+		assert.match(await text(plainExpired.page), /Vencido: o pagamento não chegou em 48 horas/, 'without a receipt: as before');
+		await plainExpired.context.close();
 	});
 
 	await check('M2: Meus pedidos warns in the last hour, not two hours out, and not after a receipt', async () => {

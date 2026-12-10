@@ -3069,7 +3069,7 @@
 				return null;
 			}
 
-			const text = (lastState.status === 'paid' && lastState.delivery === 'address' ? PAID_ADDRESS_TEXT : STATUS_TEXT[lastState.status]) || STATUS_TEXT.expired;
+			const text = closedText(lastState);
 
 			return el('p', {class: 'order-closed'}, `Pedido ${last.code}: ${text} `, el('a', {href: 'meus-pedidos.html'}, 'Meus pedidos'));
 		}
@@ -3408,6 +3408,17 @@
 		paid: 'Pagamento confirmado. O Eric vai combinar a entrega com você.',
 	};
 
+	// Um pedido com comprovante espera a conferência do Eric por até 7 dias
+	// a partir do primeiro comprovante (store-hardening.sql versão 10, Eric,
+	// 2026-12-10); vencido assim, não foi o pagamento que faltou.
+	const EXPIRED_RECEIPT_TEXT = 'Vencido: o comprovante não foi confirmado em 7 dias, e as cartas voltaram para o catálogo. Fale com o Eric se você já pagou.';
+
+	// O texto de um pedido fechado: o pago com endereço diz para onde vão as
+	// cartas, e o vencido com comprovante diz que faltou a conferência.
+	const closedText = (order) => (order.status === 'paid' && order.delivery === 'address'
+		? PAID_ADDRESS_TEXT
+		: order.status === 'expired' && order.receiptSent ? EXPIRED_RECEIPT_TEXT : STATUS_TEXT[order.status]) || STATUS_TEXT.expired;
+
 	// Num pedido com endereço, o pago diz para onde vão as cartas.
 	const PAID_ADDRESS_TEXT = 'Pagamento confirmado. As cartas vão ser entregues no endereço que você informou, e a gente avisa você antes de sair para a entrega.';
 
@@ -3470,7 +3481,7 @@
 		// estado do servidor o fecha.
 		const open = order.status === 'pending';
 		const late = !(Date.parse(order.reservedUntil) > Date.now());
-		const state = open ? (late ? (order.receiptSent ? 'Comprovante enviado: aguardando a conferência do Eric.' : 'Aguardando pagamento') : `Aguardando pagamento · ${leftText(order.reservedUntil)}`) : (order.status === 'paid' && order.delivery === 'address' ? PAID_ADDRESS_TEXT : STATUS_TEXT[order.status]) || STATUS_TEXT.expired;
+		const state = open ? (late ? (order.receiptSent ? 'Comprovante enviado: aguardando a conferência do Eric.' : 'Aguardando pagamento') : `Aguardando pagamento · ${leftText(order.reservedUntil)}`) : closedText(order);
 
 		return el('article', {class: `mine-order mine-${open ? 'pending' : order.status}`, id: `mine-${order.code}`},
 			el('div', {class: 'mine-head'},

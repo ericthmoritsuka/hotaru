@@ -17,7 +17,8 @@ aqui: o navegador lê tudo do Supabase.
 - **Pedidos:** o comprador põe as cartas no carrinho e fecha o pedido, que
   reserva as cartas. Ele paga com Pix (o QR Code e o copia e cola são gerados no
   navegador, em `assets/pix.js`) e anexa o comprovante. Pedido sem pagamento é
-  cancelado em 48 horas. A entrega é combinada com o comprador.
+  cancelado em 48 horas; com comprovante, espera a conferência do Eric por até
+  7 dias. A entrega é combinada com o comprador.
 - **Entrega por bairro:** na aba Entrega do `admin.html`, o Eric cadastra os
   bairros de Recife onde entrega, cada um com a zona e a taxa, o aviso dos dias
   de entrega e o valor a partir do qual a entrega é grátis. Com pelo menos um

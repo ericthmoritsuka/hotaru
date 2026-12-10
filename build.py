@@ -356,7 +356,7 @@ pedido = f'''
   <div class="wrap">
     <p class="crumbs"><a href="index.html">Início</a> &nbsp;/&nbsp; Carrinho</p>
     <h1>Carrinho</h1>
-    <p>O carrinho não reserva as cartas: elas ficam com quem fechar o pedido primeiro. Fechado o pedido, você paga com Pix em até 48 horas.</p>
+    <p>O carrinho não reserva as cartas: elas ficam com quem fechar o pedido primeiro. Fechado o pedido, você paga com Pix em até 48 horas. Com o comprovante enviado, o pedido espera a conferência do Eric por até 7 dias.</p>
   </div>
 </div>
 
