@@ -1419,6 +1419,7 @@
 	// que o WhatsApp mostra; ela leva na hora à página de verdade. O nome do
 	// arquivo sai da mesma regra de slug de previews.py.
 	const previewSlug = (text) => fold(text).replace(/[^a-z0-9.]+/g, '-').replace(/^-+|-+$/g, '');
+	const SHARE_CHECK_MS = 1500;
 	const cardPreview = (group) => `c/${[previewSlug(group.cardId), previewSlug(group.language) || 'x', ...(group.finish ? [previewSlug(group.finish)] : [])].join('_')}.html`;
 
 	// Compartilhar: a folha de compartilhar do aparelho, ou o WhatsApp e o link
@@ -1430,7 +1431,11 @@
 			let url = new URL(path, window.location.href).href;
 
 			try {
-				const head = await fetch(url, {method: 'HEAD', signal: timeoutSignal(RPC_TIMEOUT_MS)});
+				// Curto de propósito: o celular só abre a folha de compartilhar
+				// (e o navegador só deixa abrir o WhatsApp) enquanto o toque
+				// ainda vale, uns poucos segundos. Sem resposta a tempo, vai o
+				// endereço da própria página.
+				const head = await fetch(url, {method: 'HEAD', signal: timeoutSignal(SHARE_CHECK_MS)});
 
 				if (!head.ok) {
 					url = window.location.href;
