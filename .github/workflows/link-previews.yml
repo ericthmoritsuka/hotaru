@@ -1,0 +1,59 @@
+# As prévias de link (previews.py): a cada 3 horas, e à mão pela aba Actions
+# (Link previews > Run workflow), lê o que está à venda no Supabase e grava as
+# páginas c/, s/ e k/ e as imagens og/. Só faz commit quando algo mudou. Não
+# tem gatilho de push, então o próprio commit não o dispara de novo.
+name: Link previews
+
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: link-previews
+  cancel-in-progress: false
+
+jobs:
+  previews:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install --quiet pillow
+
+      - run: python3 previews.py
+
+      - name: Commit
+        run: |
+          for path in c s k og sitemap-itens.xml _link-previews.json; do
+            if [ -e "$path" ]; then git add "$path"; fi
+          done
+          if git diff --cached --quiet; then
+            echo "Nada mudou."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet -m "Atualizar as prévias de link"
+          git pull --rebase --quiet origin main
+          git push origin HEAD:main
+          echo "changed=yes" >> "$GITHUB_ENV"
+
+      # Um push feito com o GITHUB_TOKEN pode não disparar o build do Pages;
+      # este pedido garante que as páginas novas sejam publicadas.
+      - name: Publish
+        if: env.changed == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds" --silent || echo "::warning::Não deu para pedir o build do Pages; ele sai no próximo push."

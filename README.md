@@ -29,6 +29,36 @@ aqui: o navegador lê tudo do Supabase.
 O banco (tabelas, funções e regras de acesso) está nos arquivos
 `supabase/store*.sql` do card tracker.
 
+## Prévias de link
+
+O robô do WhatsApp não roda JavaScript, então o link de `carta.html?c=...` só
+mostraria a imagem genérica do site. Para a prévia mostrar a foto, o nome e o
+preço, `previews.py` lê o que está à venda (as mesmas funções públicas do
+Supabase que o site usa) e grava um HTML estático por item, com as tags og
+dele:
+
+- `c/<carta>_<idioma>[_<acabamento>].html`, `s/<id>.html` e `k/<id>.html`:
+  para uma pessoa, a página só leva à página de verdade.
+- `og/...jpg`: a imagem da prévia, 600 × 315, feita com o Pillow a partir da
+  foto do bucket (lá elas são WebP, que o WhatsApp nem sempre mostra), e só
+  refeita quando a foto muda.
+- `sitemap-itens.xml`: as páginas de verdade dos itens à venda.
+- `_link-previews.json`: o que o gerador lembra de cada item.
+
+Um item vendido continua com a sua página, agora dizendo que foi vendido;
+nada é apagado, para um link já enviado não dar 404. O botão **Compartilhar**
+da carta, do selado e do kit manda esse link.
+
+O workflow `.github/workflows/link-previews.yml` roda a cada 3 horas e faz
+commit só quando algo mudou. Depois de publicar preços novos, rode na hora:
+aba **Actions** > **Link previews** > **Run workflow**. Para rodar local:
+
+```bash
+pip install pillow
+python3 previews.py                    # grava aqui
+python3 previews.py --out /tmp/previa  # ou em outra pasta
+```
+
 ## Páginas
 
 | Arquivo | O que mostra |

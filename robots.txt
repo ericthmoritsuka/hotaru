@@ -2,3 +2,4 @@ User-agent: *
 Allow: /
 
 Sitemap: https://lojahotaru.com.br/sitemap.xml
+Sitemap: https://lojahotaru.com.br/sitemap-itens.xml
