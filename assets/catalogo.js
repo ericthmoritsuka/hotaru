@@ -1425,7 +1425,7 @@
 	// copiado. Um item publicado depois da última rodada de previews.py ainda
 	// não tem página de prévia; aí vai o endereço da própria página.
 	function shareButton(path, name) {
-		const status = el('p', {'aria-live': 'polite', class: 'buy-status share-status', role: 'status'});
+		const status = el('p', {'aria-live': 'polite', class: 'share-status', role: 'status'});
 		const button = el('button', {class: 'btn share-btn', onclick: async () => {
 			let url = new URL(path, window.location.href).href;
 

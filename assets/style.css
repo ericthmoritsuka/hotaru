@@ -1258,6 +1258,7 @@ section { padding: 76px 0; }
 .share-box { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 18px; }
 .share-btn { background: transparent; color: var(--navy); box-shadow: 0 0 0 1px rgba(14, 31, 71, 0.5) inset; }
 .share-btn:hover { background: rgba(14, 31, 71, 0.06); }
+.share-status { margin: 0; font-size: 0.86rem; }
 .share-status:empty { display: none; }
 
 .cart-head { font-size: 1.5rem; margin: 0 0 12px; }
