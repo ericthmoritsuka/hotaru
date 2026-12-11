@@ -1412,6 +1412,59 @@
 
 	const message = (text, cls = 'card-note') => el('p', {class: cls, role: 'status'}, text);
 
+	// ------------------------------------------------------------ share
+
+	// O link com prévia (Eric, 2026-12-10): previews.py grava a cada 3 horas
+	// uma página estática por item, com a foto, o nome e o preço nas tags og,
+	// que o WhatsApp mostra; ela leva na hora à página de verdade. O nome do
+	// arquivo sai da mesma regra de slug de previews.py.
+	const previewSlug = (text) => fold(text).replace(/[^a-z0-9.]+/g, '-').replace(/^-+|-+$/g, '');
+	const cardPreview = (group) => `c/${[previewSlug(group.cardId), previewSlug(group.language) || 'x', ...(group.finish ? [previewSlug(group.finish)] : [])].join('_')}.html`;
+
+	// Compartilhar: a folha de compartilhar do aparelho, ou o WhatsApp e o link
+	// copiado. Um item publicado depois da última rodada de previews.py ainda
+	// não tem página de prévia; aí vai o endereço da própria página.
+	function shareButton(path, name) {
+		const status = el('p', {'aria-live': 'polite', class: 'buy-status share-status', role: 'status'});
+		const button = el('button', {class: 'btn share-btn', onclick: async () => {
+			let url = new URL(path, window.location.href).href;
+
+			try {
+				const head = await fetch(url, {method: 'HEAD', signal: timeoutSignal(RPC_TIMEOUT_MS)});
+
+				if (!head.ok) {
+					url = window.location.href;
+				}
+			}
+			catch {
+				url = window.location.href;
+			}
+
+			if (navigator.share) {
+				try {
+					await navigator.share({text: name, title: `${name} | HOTARU`, url});
+				}
+				catch {
+					// Fechou a folha sem compartilhar.
+				}
+
+				return;
+			}
+
+			window.open(`https://wa.me/?text=${encodeURIComponent(`${name} ${url}`)}`, '_blank', 'noopener');
+
+			try {
+				await navigator.clipboard.writeText(url);
+				status.textContent = 'Link copiado.';
+			}
+			catch {
+				status.textContent = url;
+			}
+		}, type: 'button'}, 'Compartilhar');
+
+		return el('div', {class: 'share-box'}, button, status);
+	}
+
 	// O último passo do caminho de uma página de produto é o nome dele
 	// (revisão de QA, QA-28); até a página carregar, fica "Carta", "Kit" ou
 	// "Selado".
@@ -2017,6 +2070,7 @@
 				el('h1', null, group.name),
 				el('p', {class: 'card-price'}, brl(group.price)),
 				buyBox(group),
+				shareButton(cardPreview(group), fullName(group)),
 				otherFinishes(group, same),
 				factList,
 				el('p', {class: 'card-how'}, 'O carrinho não reserva a carta: vale quem fechar o pedido primeiro. ', el('a', {href: 'pedido.html'}, 'Como funciona'), '.'),
@@ -3808,6 +3862,7 @@
 				el('h1', null, product.name),
 				el('p', {class: 'card-price'}, brl(product.price)),
 				box,
+				shareButton(`s/${previewSlug(product.id)}.html`, product.name),
 				el('dl', {class: 'card-facts'}, facts.map(([label, value]) => [el('dt', null, label), el('dd', null, value)])),
 				product.description ? el('div', {class: 'sealed-description'}, richText(product.description)) : null,
 				el('p', {class: 'card-how'}, 'O carrinho não reserva o produto: vale quem fechar o pedido primeiro. ', el('a', {href: 'pedido.html'}, 'Como funciona'), '.'),
@@ -4147,6 +4202,7 @@
 				kitPrice(kit),
 				el('p', {class: 'kit-saving'}, `${onlyCards(kit.items) ? 'Separadas, as cartas custam' : 'Separados, os itens custam'} ${brl(kit.sum)}${kit.sum > kit.price ? `: no kit, você economiza ${brl(Math.round((kit.sum - kit.price) * 100) / 100)}` : ''}.`),
 				el('div', {class: 'buy-box'}, el('div', {class: 'buy-line'}, el('div', {class: 'buy-actions'}, kitAdd(kit, status))), status),
+				shareButton(`k/${previewSlug(kit.id)}.html`, kit.name),
 				kit.description ? el('div', {class: 'sealed-description'}, richText(kit.description)) : null,
 				cards,
 				el('p', {class: 'card-how'}, onlyCards(kit.items) ? 'O carrinho não reserva o kit, e cada carta dele também está à venda sozinha: vale quem fechar o pedido primeiro. ' : 'O carrinho não reserva o kit, e cada item dele também está à venda sozinho: vale quem fechar o pedido primeiro. ', el('a', {href: 'pedido.html'}, 'Como funciona'), '.'),

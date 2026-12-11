@@ -682,7 +682,9 @@ page("404", "Página não encontrada | HOTARU", naofound, desc="Esta página nã
     + "".join(f"  <url><loc>{u}</loc></url>\n" for u in SITEMAP)
     + "</urlset>\n", encoding="utf-8")
 (ROOT / "robots.txt").write_text(
-    "User-agent: *\nAllow: /\n\n" f"Sitemap: {SITE}/sitemap.xml\n", encoding="utf-8")
+    "User-agent: *\nAllow: /\n\n" f"Sitemap: {SITE}/sitemap.xml\n"
+    # As cartas, selados e kits à venda, escritos por previews.py.
+    f"Sitemap: {SITE}/sitemap-itens.xml\n", encoding="utf-8")
 print("sitemap.xml, robots.txt")
 
 print("ok")

@@ -1254,6 +1254,12 @@ section { padding: 76px 0; }
 .buy-status { margin: 0; font-size: 0.86rem; min-height: 1.2em; }
 .buy-status a, .buy-all-in a, .card-how a { color: var(--gold-ink); font-weight: 600; }
 
+/* Compartilhar (o link com prévia, assets/catalogo.js shareButton): contorno azul, abaixo da compra. */
+.share-box { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 18px; }
+.share-btn { background: transparent; color: var(--navy); box-shadow: 0 0 0 1px rgba(14, 31, 71, 0.5) inset; }
+.share-btn:hover { background: rgba(14, 31, 71, 0.06); }
+.share-status:empty { display: none; }
+
 .cart-head { font-size: 1.5rem; margin: 0 0 12px; }
 .cart-notice { margin: 0 0 12px; color: #8a2b1a; font-weight: 600; }
 .cart-notice:empty { display: none; }
