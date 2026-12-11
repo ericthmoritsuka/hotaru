@@ -49,8 +49,7 @@ Um item vendido continua com a sua página, agora dizendo que foi vendido;
 nada é apagado, para um link já enviado não dar 404. O botão **Compartilhar**
 da carta, do selado e do kit manda esse link.
 
-O workflow `.github/workflows/link-previews.yml` (por enquanto em
-`_workflows/link-previews.yml`: mova-o para `.github/workflows` para ligá-lo) roda a cada 3 horas e faz
+O workflow `.github/workflows/link-previews.yml` roda a cada 3 horas e faz
 commit só quando algo mudou. Depois de publicar preços novos, rode na hora:
 aba **Actions** > **Link previews** > **Run workflow**. Para rodar local:
 
