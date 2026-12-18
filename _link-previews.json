@@ -75,13 +75,32 @@
   },
   "sold": false
  },
+ "c/30th-006_pt_holo-carimbo-de-30-anos": {
+  "image_v": "5c03e5ea4d",
+  "item": {
+   "conditions": [
+    "Near Mint"
+   ],
+   "copies": 1,
+   "finish": "Holo, carimbo de 30 anos",
+   "image": "tcgdex/pt/me/30th/006.webp",
+   "kind": "c",
+   "language": "pt",
+   "name": "Cherubi",
+   "number": "006",
+   "price": 1.0,
+   "set": "Celebração de 30 Anos",
+   "target": "https://lojahotaru.com.br/carta.html?c=30th-006&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
+  },
+  "sold": false
+ },
  "c/30th-008_pt_holo-carimbo-de-30-anos": {
   "image_v": "43c8eb5d1f",
   "item": {
    "conditions": [
     "Near Mint"
    ],
-   "copies": 1,
+   "copies": 2,
    "finish": "Holo, carimbo de 30 anos",
    "image": "tcgdex/pt/me/30th/008.webp",
    "kind": "c",
@@ -246,6 +265,25 @@
   },
   "sold": false
  },
+ "c/30th-023_pt_holo-carimbo-de-30-anos": {
+  "image_v": "005d383edd",
+  "item": {
+   "conditions": [
+    "Near Mint"
+   ],
+   "copies": 1,
+   "finish": "Holo, carimbo de 30 anos",
+   "image": "tcgdex/pt/me/30th/023.webp",
+   "kind": "c",
+   "language": "pt",
+   "name": "Pikachu",
+   "number": "023",
+   "price": 5.0,
+   "set": "Celebração de 30 Anos",
+   "target": "https://lojahotaru.com.br/carta.html?c=30th-023&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
+  },
+  "sold": false
+ },
  "c/30th-026_pt_holo-carimbo-de-30-anos": {
   "image_v": "179af587c2",
   "item": {
@@ -379,13 +417,32 @@
   },
   "sold": false
  },
+ "c/30th-050_pt_holo-carimbo-de-30-anos": {
+  "image_v": "e381bbfe05",
+  "item": {
+   "conditions": [
+    "Near Mint"
+   ],
+   "copies": 1,
+   "finish": "Holo, carimbo de 30 anos",
+   "image": "tcgdex/pt/me/30th/050.webp",
+   "kind": "c",
+   "language": "pt",
+   "name": "Pikachu",
+   "number": "050",
+   "price": 5.0,
+   "set": "Celebração de 30 Anos",
+   "target": "https://lojahotaru.com.br/carta.html?c=30th-050&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
+  },
+  "sold": false
+ },
  "c/30th-051_pt_holo-carimbo-de-30-anos": {
   "image_v": "d886daa0c1",
   "item": {
    "conditions": [
     "Near Mint"
    ],
-   "copies": 1,
+   "copies": 2,
    "finish": "Holo, carimbo de 30 anos",
    "image": "tcgdex/pt/me/30th/051.webp",
    "kind": "c",
@@ -423,7 +480,7 @@
    "conditions": [
     "Near Mint"
    ],
-   "copies": 1,
+   "copies": 2,
    "finish": "Holo, carimbo de 30 anos",
    "image": "tcgdex/pt/me/30th/056.webp",
    "kind": "c",
@@ -442,7 +499,7 @@
    "conditions": [
     "Near Mint"
    ],
-   "copies": 1,
+   "copies": 2,
    "finish": "Holo, carimbo de 30 anos",
    "image": "tcgdex/pt/me/30th/058.webp",
    "kind": "c",
@@ -471,6 +528,25 @@
    "price": 1.0,
    "set": "Celebração de 30 Anos",
    "target": "https://lojahotaru.com.br/carta.html?c=30th-059&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
+  },
+  "sold": false
+ },
+ "c/30th-061_pt_holo-carimbo-de-30-anos": {
+  "image_v": "a2205d44e3",
+  "item": {
+   "conditions": [
+    "Near Mint"
+   ],
+   "copies": 1,
+   "finish": "Holo, carimbo de 30 anos",
+   "image": "tcgdex/pt/me/30th/061.webp",
+   "kind": "c",
+   "language": "pt",
+   "name": "Morpeko",
+   "number": "061",
+   "price": 1.0,
+   "set": "Celebração de 30 Anos",
+   "target": "https://lojahotaru.com.br/carta.html?c=30th-061&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
   },
   "sold": false
  },
@@ -550,6 +626,25 @@
   },
   "sold": false
  },
+ "c/30th-080_pt_holo-carimbo-de-30-anos": {
+  "image_v": "108a682da6",
+  "item": {
+   "conditions": [
+    "Near Mint"
+   ],
+   "copies": 1,
+   "finish": "Holo, carimbo de 30 anos",
+   "image": "tcgdex/pt/me/30th/080.webp",
+   "kind": "c",
+   "language": "pt",
+   "name": "Lunala",
+   "number": "080",
+   "price": 1.0,
+   "set": "Celebração de 30 Anos",
+   "target": "https://lojahotaru.com.br/carta.html?c=30th-080&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
+  },
+  "sold": false
+ },
  "c/30th-081_pt_holo-carimbo-de-30-anos": {
   "image_v": "385daa4032",
   "item": {
@@ -613,7 +708,7 @@
    "conditions": [
     "Near Mint"
    ],
-   "copies": 1,
+   "copies": 3,
    "finish": "Holo, carimbo de 30 anos",
    "image": "tcgdex/pt/me/30th/088.webp",
    "kind": "c",
@@ -727,7 +822,7 @@
    "conditions": [
     "Near Mint"
    ],
-   "copies": 1,
+   "copies": 2,
    "finish": "Holo, carimbo de 30 anos",
    "image": "tcgdex/pt/me/30th/103.webp",
    "kind": "c",
@@ -746,7 +841,7 @@
    "conditions": [
     "Near Mint"
    ],
-   "copies": 3,
+   "copies": 4,
    "finish": "Holo, carimbo de 30 anos",
    "image": "tcgdex/pt/me/30th/104.webp",
    "kind": "c",
@@ -851,6 +946,25 @@
    "price": 1.0,
    "set": "Celebração de 30 Anos",
    "target": "https://lojahotaru.com.br/carta.html?c=30th-114&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
+  },
+  "sold": false
+ },
+ "c/30th-117_pt_holo-carimbo-de-30-anos": {
+  "image_v": "23bf7fa016",
+  "item": {
+   "conditions": [
+    "Near Mint"
+   ],
+   "copies": 1,
+   "finish": "Holo, carimbo de 30 anos",
+   "image": "tcgdex/pt/me/30th/117.webp",
+   "kind": "c",
+   "language": "pt",
+   "name": "Eevee",
+   "number": "117",
+   "price": 2.0,
+   "set": "Celebração de 30 Anos",
+   "target": "https://lojahotaru.com.br/carta.html?c=30th-117&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
   },
   "sold": false
  },
