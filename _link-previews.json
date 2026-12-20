@@ -30,7 +30,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Exeggutor de Alola",
-   "number": "002",
+   "number": null,
    "price": 1.0,
    "set": "Celebração de 30 Anos",
    "target": "https://lojahotaru.com.br/carta.html?c=30th-002&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
@@ -43,7 +43,7 @@
    "conditions": [
     "Near Mint"
    ],
-   "copies": 1,
+   "copies": 2,
    "finish": "Holo, carimbo de 30 anos",
    "image": "tcgdex/pt/me/30th/004.webp",
    "kind": "c",
@@ -138,7 +138,7 @@
    "conditions": [
     "Near Mint"
    ],
-   "copies": 1,
+   "copies": 2,
    "finish": "Holo, carimbo de 30 anos",
    "image": "tcgdex/pt/me/30th/010.webp",
    "kind": "c",
@@ -163,7 +163,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Moltres",
-   "number": "011",
+   "number": null,
    "price": 2.0,
    "set": "Celebração de 30 Anos",
    "target": "https://lojahotaru.com.br/carta.html?c=30th-011&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
@@ -201,7 +201,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Reshiram",
-   "number": "014",
+   "number": null,
    "price": 2.0,
    "set": "Celebração de 30 Anos",
    "target": "https://lojahotaru.com.br/carta.html?c=30th-014&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
@@ -220,7 +220,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Articuno",
-   "number": "018",
+   "number": null,
    "price": 2.0,
    "set": "Celebração de 30 Anos",
    "target": "https://lojahotaru.com.br/carta.html?c=30th-018&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
@@ -233,7 +233,7 @@
    "conditions": [
     "Near Mint"
    ],
-   "copies": 1,
+   "copies": 2,
    "finish": "Holo, carimbo de 30 anos",
    "image": "tcgdex/pt/me/30th/019.webp",
    "kind": "c",
@@ -258,7 +258,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Palkia",
-   "number": "020",
+   "number": null,
    "price": 2.0,
    "set": "Celebração de 30 Anos",
    "target": "https://lojahotaru.com.br/carta.html?c=30th-020&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
@@ -281,6 +281,25 @@
    "price": 5.0,
    "set": "Celebração de 30 Anos",
    "target": "https://lojahotaru.com.br/carta.html?c=30th-023&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
+  },
+  "sold": false
+ },
+ "c/30th-024_pt_holo-carimbo-de-30-anos": {
+  "image_v": "9ac293aea3",
+  "item": {
+   "conditions": [
+    "Near Mint"
+   ],
+   "copies": 1,
+   "finish": "Holo, carimbo de 30 anos",
+   "image": "tcgdex/pt/me/30th/024.webp",
+   "kind": "c",
+   "language": "pt",
+   "name": "Pikachu",
+   "number": "024",
+   "price": 5.0,
+   "set": "Celebração de 30 Anos",
+   "target": "https://lojahotaru.com.br/carta.html?c=30th-024&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
   },
   "sold": false
  },
@@ -322,6 +341,25 @@
   },
   "sold": false
  },
+ "c/30th-032_pt_holo-carimbo-de-30-anos": {
+  "image_v": "6c191f96f8",
+  "item": {
+   "conditions": [
+    "Near Mint"
+   ],
+   "copies": 1,
+   "finish": "Holo, carimbo de 30 anos",
+   "image": "tcgdex/pt/me/30th/032.webp",
+   "kind": "c",
+   "language": "pt",
+   "name": "Pikachu",
+   "number": "032",
+   "price": 5.0,
+   "set": "Celebração de 30 Anos",
+   "target": "https://lojahotaru.com.br/carta.html?c=30th-032&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
+  },
+  "sold": false
+ },
  "c/30th-036_pt_holo-carimbo-de-30-anos": {
   "image_v": "0ac684d859",
   "item": {
@@ -353,7 +391,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Pikachu",
-   "number": "038",
+   "number": null,
    "price": 5.0,
    "set": "Celebração de 30 Anos",
    "target": "https://lojahotaru.com.br/carta.html?c=30th-038&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
@@ -455,13 +493,32 @@
   },
   "sold": false
  },
+ "c/30th-053_pt_holo-carimbo-de-30-anos": {
+  "image_v": "9bc21b8d77",
+  "item": {
+   "conditions": [
+    "Near Mint"
+   ],
+   "copies": 1,
+   "finish": "Holo, carimbo de 30 anos",
+   "image": "tcgdex/pt/me/30th/053.webp",
+   "kind": "c",
+   "language": "pt",
+   "name": "Pikachu ex",
+   "number": "053",
+   "price": 15.0,
+   "set": "Celebração de 30 Anos",
+   "target": "https://lojahotaru.com.br/carta.html?c=30th-053&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
+  },
+  "sold": false
+ },
  "c/30th-055_pt_holo-carimbo-de-30-anos": {
   "image_v": "3bba6af6e8",
   "item": {
    "conditions": [
     "Near Mint"
    ],
-   "copies": 1,
+   "copies": 2,
    "finish": "Holo, carimbo de 30 anos",
    "image": "tcgdex/pt/me/30th/055.webp",
    "kind": "c",
@@ -543,7 +600,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Morpeko",
-   "number": "061",
+   "number": null,
    "price": 1.0,
    "set": "Celebração de 30 Anos",
    "target": "https://lojahotaru.com.br/carta.html?c=30th-061&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
@@ -569,6 +626,25 @@
   },
   "sold": false
  },
+ "c/30th-063_pt_holo-carimbo-de-30-anos": {
+  "image_v": "c264c65097",
+  "item": {
+   "conditions": [
+    "Near Mint"
+   ],
+   "copies": 1,
+   "finish": "Holo, carimbo de 30 anos",
+   "image": "tcgdex/pt/me/30th/063.webp",
+   "kind": "c",
+   "language": "pt",
+   "name": "Mewtwo",
+   "number": "063",
+   "price": 2.0,
+   "set": "Celebração de 30 Anos",
+   "target": "https://lojahotaru.com.br/carta.html?c=30th-063&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
+  },
+  "sold": false
+ },
  "c/30th-067_pt_holo-carimbo-de-30-anos": {
   "image_v": "a0bd0c3e94",
   "item": {
@@ -581,10 +657,29 @@
    "kind": "c",
    "language": "pt",
    "name": "Marill",
-   "number": "067",
+   "number": null,
    "price": 1.0,
    "set": "Celebração de 30 Anos",
    "target": "https://lojahotaru.com.br/carta.html?c=30th-067&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
+  },
+  "sold": false
+ },
+ "c/30th-069_pt_holo-carimbo-de-30-anos": {
+  "image_v": "119ebf6d77",
+  "item": {
+   "conditions": [
+    "Near Mint"
+   ],
+   "copies": 1,
+   "finish": "Holo, carimbo de 30 anos",
+   "image": "tcgdex/pt/me/30th/069.webp",
+   "kind": "c",
+   "language": "pt",
+   "name": "Espeon",
+   "number": "069",
+   "price": 2.0,
+   "set": "Celebração de 30 Anos",
+   "target": "https://lojahotaru.com.br/carta.html?c=30th-069&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
   },
   "sold": false
  },
@@ -594,7 +689,7 @@
    "conditions": [
     "Near Mint"
    ],
-   "copies": 1,
+   "copies": 2,
    "finish": "Holo, carimbo de 30 anos",
    "image": "tcgdex/pt/me/30th/073.webp",
    "kind": "c",
@@ -683,13 +778,32 @@
   },
   "sold": false
  },
+ "c/30th-084_pt_holo-carimbo-de-30-anos": {
+  "image_v": "aa2ddc1709",
+  "item": {
+   "conditions": [
+    "Near Mint"
+   ],
+   "copies": 1,
+   "finish": "Holo, carimbo de 30 anos",
+   "image": "tcgdex/pt/me/30th/084.webp",
+   "kind": "c",
+   "language": "pt",
+   "name": "Seismitoad",
+   "number": "084",
+   "price": 1.0,
+   "set": "Celebração de 30 Anos",
+   "target": "https://lojahotaru.com.br/carta.html?c=30th-084&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
+  },
+  "sold": false
+ },
  "c/30th-087_pt_holo-carimbo-de-30-anos": {
   "image_v": "53ffe3092f",
   "item": {
    "conditions": [
     "Near Mint"
    ],
-   "copies": 4,
+   "copies": 5,
    "finish": "Holo, carimbo de 30 anos",
    "image": "tcgdex/pt/me/30th/087.webp",
    "kind": "c",
@@ -718,6 +832,44 @@
    "price": 1.0,
    "set": "Celebração de 30 Anos",
    "target": "https://lojahotaru.com.br/carta.html?c=30th-088&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
+  },
+  "sold": false
+ },
+ "c/30th-089_pt_holo-carimbo-de-30-anos": {
+  "image_v": "6f2498b0e4",
+  "item": {
+   "conditions": [
+    "Near Mint"
+   ],
+   "copies": 1,
+   "finish": "Holo, carimbo de 30 anos",
+   "image": "tcgdex/pt/me/30th/089.webp",
+   "kind": "c",
+   "language": "pt",
+   "name": "Meowth de Alola",
+   "number": "089",
+   "price": 1.0,
+   "set": "Celebração de 30 Anos",
+   "target": "https://lojahotaru.com.br/carta.html?c=30th-089&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
+  },
+  "sold": false
+ },
+ "c/30th-092_pt_holo-carimbo-de-30-anos": {
+  "image_v": "96ef627966",
+  "item": {
+   "conditions": [
+    "Near Mint"
+   ],
+   "copies": 1,
+   "finish": "Holo, carimbo de 30 anos",
+   "image": "tcgdex/pt/me/30th/092.webp",
+   "kind": "c",
+   "language": "pt",
+   "name": "Umbreon ex",
+   "number": "092",
+   "price": 10.0,
+   "set": "Celebração de 30 Anos",
+   "target": "https://lojahotaru.com.br/carta.html?c=30th-092&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
   },
   "sold": false
  },
@@ -752,7 +904,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Scraggy",
-   "number": "094",
+   "number": null,
    "price": 1.0,
    "set": "Celebração de 30 Anos",
    "target": "https://lojahotaru.com.br/carta.html?c=30th-094&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
@@ -885,7 +1037,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Jangmo-o",
-   "number": "110",
+   "number": null,
    "price": 1.0,
    "set": "Celebração de 30 Anos",
    "target": "https://lojahotaru.com.br/carta.html?c=30th-110&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
@@ -917,7 +1069,7 @@
    "conditions": [
     "Near Mint"
    ],
-   "copies": 1,
+   "copies": 3,
    "finish": "Holo, carimbo de 30 anos",
    "image": "tcgdex/pt/me/30th/113.webp",
    "kind": "c",
@@ -980,7 +1132,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Snorlax",
-   "number": "119",
+   "number": null,
    "price": 1.0,
    "set": "Celebração de 30 Anos",
    "target": "https://lojahotaru.com.br/carta.html?c=30th-119&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
@@ -1012,7 +1164,7 @@
    "conditions": [
     "Near Mint"
    ],
-   "copies": 1,
+   "copies": 2,
    "finish": "Holo, carimbo de 30 anos",
    "image": "tcgdex/pt/me/30th/122.webp",
    "kind": "c",
@@ -1022,6 +1174,25 @@
    "price": 1.0,
    "set": "Celebração de 30 Anos",
    "target": "https://lojahotaru.com.br/carta.html?c=30th-122&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
+  },
+  "sold": false
+ },
+ "c/30th-123_pt_holo-carimbo-de-30-anos": {
+  "image_v": "20561a7ab7",
+  "item": {
+   "conditions": [
+    "Near Mint"
+   ],
+   "copies": 1,
+   "finish": "Holo, carimbo de 30 anos",
+   "image": "tcgdex/pt/me/30th/123.webp",
+   "kind": "c",
+   "language": "pt",
+   "name": "Zoroark de Hisui",
+   "number": "123",
+   "price": 1.0,
+   "set": "Celebração de 30 Anos",
+   "target": "https://lojahotaru.com.br/carta.html?c=30th-123&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
   },
   "sold": false
  },
@@ -1041,6 +1212,25 @@
    "price": 1.0,
    "set": "Celebração de 30 Anos",
    "target": "https://lojahotaru.com.br/carta.html?c=30th-124&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
+  },
+  "sold": false
+ },
+ "c/30th-128_pt_holo-carimbo-de-30-anos": {
+  "image_v": "3e96b15ff8",
+  "item": {
+   "conditions": [
+    "Near Mint"
+   ],
+   "copies": 1,
+   "finish": "Holo, carimbo de 30 anos",
+   "image": "tcgdex/pt/me/30th/128.webp",
+   "kind": "c",
+   "language": "pt",
+   "name": "Ultra Bola",
+   "number": "128",
+   "price": 2.0,
+   "set": "Celebração de 30 Anos",
+   "target": "https://lojahotaru.com.br/carta.html?c=30th-128&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
   },
   "sold": false
  },
@@ -1094,7 +1284,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Scraggy",
-   "number": "140",
+   "number": null,
    "price": 10.0,
    "set": "Celebração de 30 Anos",
    "target": "https://lojahotaru.com.br/carta.html?c=30th-140&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
@@ -1132,7 +1322,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Mew ex",
-   "number": "158",
+   "number": null,
    "price": 300.0,
    "set": "Celebração de 30 Anos",
    "target": "https://lojahotaru.com.br/carta.html?c=30th-158&l=pt&a=Holo%2C%20carimbo%20de%2030%20anos"
@@ -3279,7 +3469,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Cascoon",
-   "number": "014",
+   "number": null,
    "price": 0.5,
    "set": "Heróis Excelsos",
    "target": "https://lojahotaru.com.br/carta.html?c=me02.5-014&l=pt&a=Normal"
@@ -3298,7 +3488,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Tarountula da Equipe Rocket",
-   "number": "018",
+   "number": null,
    "price": 0.5,
    "set": "Heróis Excelsos",
    "target": "https://lojahotaru.com.br/carta.html?c=me02.5-018&l=pt&a=Normal"
@@ -3317,7 +3507,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Eelektrik",
-   "number": "060",
+   "number": null,
    "price": 0.5,
    "set": "Heróis Excelsos",
    "target": "https://lojahotaru.com.br/carta.html?c=me02.5-060&l=pt&a=Normal"
@@ -3336,7 +3526,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Togetic",
-   "number": "081",
+   "number": null,
    "price": 0.75,
    "set": "Heróis Excelsos",
    "target": "https://lojahotaru.com.br/carta.html?c=me02.5-081&l=pt&a=Normal"
@@ -3355,7 +3545,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Kirlia",
-   "number": "088",
+   "number": null,
    "price": 0.5,
    "set": "Heróis Excelsos",
    "target": "https://lojahotaru.com.br/carta.html?c=me02.5-088&l=pt&a=Normal"
@@ -3374,7 +3564,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Swirlix",
-   "number": "093",
+   "number": null,
    "price": 0.5,
    "set": "Heróis Excelsos",
    "target": "https://lojahotaru.com.br/carta.html?c=me02.5-093&l=pt&a=Normal"
@@ -3393,7 +3583,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Slurpuff",
-   "number": "094",
+   "number": null,
    "price": 0.5,
    "set": "Heróis Excelsos",
    "target": "https://lojahotaru.com.br/carta.html?c=me02.5-094&l=pt&a=Normal"
@@ -3412,7 +3602,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Rolycoly",
-   "number": "118",
+   "number": null,
    "price": 0.5,
    "set": "Heróis Excelsos",
    "target": "https://lojahotaru.com.br/carta.html?c=me02.5-118&l=pt&a=Normal"
@@ -3431,7 +3621,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Skitty",
-   "number": "165",
+   "number": null,
    "price": 0.5,
    "set": "Heróis Excelsos",
    "target": "https://lojahotaru.com.br/carta.html?c=me02.5-165&l=pt&a=Normal"
@@ -3450,7 +3640,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Delcatty",
-   "number": "166",
+   "number": null,
    "price": 0.5,
    "set": "Heróis Excelsos",
    "target": "https://lojahotaru.com.br/carta.html?c=me02.5-166&l=pt&a=Normal"
@@ -3469,7 +3659,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Staravia do Lauro",
-   "number": "169",
+   "number": null,
    "price": 0.5,
    "set": "Heróis Excelsos",
    "target": "https://lojahotaru.com.br/carta.html?c=me02.5-169&l=pt&a=Normal"
@@ -3488,7 +3678,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Rufflet do Lauro",
-   "number": "173",
+   "number": null,
    "price": 0.5,
    "set": "Heróis Excelsos",
    "target": "https://lojahotaru.com.br/carta.html?c=me02.5-173&l=pt&a=Normal"
@@ -4025,7 +4215,7 @@
    "set": "Equilíbrio Perfeito",
    "target": "https://lojahotaru.com.br/carta.html?c=me03-040&l=pt&a=Normal"
   },
-  "sold": true
+  "sold": false
  },
  "c/me03-042_pt_normal": {
   "image_v": "8b1385c093",
@@ -4476,7 +4666,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Weedle",
-   "number": "001",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-001&l=pt&a=Normal"
@@ -4495,7 +4685,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Kakuna",
-   "number": "002",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-002&l=pt&a=Normal"
@@ -4514,7 +4704,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Carnivine",
-   "number": "004",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-004&l=pt&a=Normal"
@@ -4533,7 +4723,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Chespin",
-   "number": "005",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-005&l=pt&a=Normal"
@@ -4552,7 +4742,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Quilladin",
-   "number": "006",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-006&l=pt&a=Normal"
@@ -4571,7 +4761,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Chesnaught",
-   "number": "007",
+   "number": null,
    "price": 0.75,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-007&l=pt&a=Holo"
@@ -4590,7 +4780,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Vulpix",
-   "number": "008",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-008&l=pt&a=Normal"
@@ -4609,7 +4799,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Ninetales",
-   "number": "009",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-009&l=pt&a=Normal"
@@ -4628,7 +4818,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Ho-Oh",
-   "number": "010",
+   "number": null,
    "price": 1.0,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-010&l=pt&a=Holo"
@@ -4647,7 +4837,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Fennekin",
-   "number": "011",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-011&l=pt&a=Normal"
@@ -4666,7 +4856,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Litleo",
-   "number": "014",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-014&l=pt&a=Normal"
@@ -4685,7 +4875,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Octillery",
-   "number": "017",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-017&l=pt&a=Normal"
@@ -4704,7 +4894,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Delibird",
-   "number": "018",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-018&l=pt&a=Normal"
@@ -4723,7 +4913,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Froakie",
-   "number": "020",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-020&l=pt&a=Normal"
@@ -4742,7 +4932,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Frogadier",
-   "number": "021",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-021&l=pt&a=Normal"
@@ -4761,7 +4951,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Bergmite",
-   "number": "023",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-023&l=pt&a=Normal"
@@ -4780,7 +4970,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Avalugg",
-   "number": "024",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-024&l=pt&a=Normal"
@@ -4799,7 +4989,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Golisopod",
-   "number": "026",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-026&l=pt&a=Normal"
@@ -4818,7 +5008,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Mareep",
-   "number": "027",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-027&l=pt&a=Normal"
@@ -4837,7 +5027,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Mareep",
-   "number": "027",
+   "number": null,
    "price": 0.75,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-027&l=pt&a=Reverse%20Holo"
@@ -4856,7 +5046,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Deoxys",
-   "number": "032",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-032&l=pt&a=Normal"
@@ -4875,7 +5065,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Deoxys",
-   "number": "033",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-033&l=pt&a=Normal"
@@ -4894,7 +5084,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Espurr",
-   "number": "036",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-036&l=pt&a=Normal"
@@ -4913,7 +5103,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Meowstic",
-   "number": "037",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-037&l=pt&a=Normal"
@@ -4932,7 +5122,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Phantump",
-   "number": "038",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-038&l=pt&a=Normal"
@@ -4951,7 +5141,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Phantump",
-   "number": "038",
+   "number": null,
    "price": 0.75,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-038&l=pt&a=Reverse%20Holo"
@@ -4970,7 +5160,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Pumpkaboo",
-   "number": "040",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-040&l=pt&a=Normal"
@@ -4989,7 +5179,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Sudowoodo",
-   "number": "043",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-043&l=pt&a=Normal"
@@ -5008,7 +5198,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Donphan",
-   "number": "045",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-045&l=pt&a=Normal"
@@ -5027,7 +5217,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Baltoy",
-   "number": "046",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-046&l=pt&a=Normal"
@@ -5046,7 +5236,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Claydol",
-   "number": "047",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-047&l=pt&a=Normal"
@@ -5065,7 +5255,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Zubat",
-   "number": "049",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-049&l=pt&a=Normal"
@@ -5084,7 +5274,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Golbat",
-   "number": "050",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-050&l=pt&a=Normal"
@@ -5103,7 +5293,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Crobat",
-   "number": "051",
+   "number": null,
    "price": 0.75,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-051&l=pt&a=Holo"
@@ -5122,7 +5312,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Qwilfish",
-   "number": "052",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-052&l=pt&a=Normal"
@@ -5141,7 +5331,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Skuntank",
-   "number": "054",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-054&l=pt&a=Normal"
@@ -5160,7 +5350,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Trubbish",
-   "number": "056",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-056&l=pt&a=Normal"
@@ -5179,7 +5369,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Skrelp",
-   "number": "058",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-058&l=pt&a=Normal"
@@ -5198,7 +5388,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Beldum",
-   "number": "059",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-059&l=pt&a=Normal"
@@ -5217,7 +5407,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Metang",
-   "number": "060",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-060&l=pt&a=Normal"
@@ -5236,7 +5426,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Metang",
-   "number": "060",
+   "number": null,
    "price": 0.75,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-060&l=pt&a=Reverse%20Holo"
@@ -5255,7 +5445,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Metagross",
-   "number": "061",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-061&l=pt&a=Normal"
@@ -5274,7 +5464,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Ferrothorn",
-   "number": "063",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-063&l=pt&a=Normal"
@@ -5293,7 +5483,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Goomy",
-   "number": "066",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-066&l=pt&a=Normal"
@@ -5312,7 +5502,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Tauros",
-   "number": "069",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-069&l=pt&a=Normal"
@@ -5331,7 +5521,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Patrat",
-   "number": "070",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-070&l=pt&a=Normal"
@@ -5350,7 +5540,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Watchog",
-   "number": "071",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-071&l=pt&a=Normal"
@@ -5369,7 +5559,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Minccino",
-   "number": "072",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-072&l=pt&a=Normal"
@@ -5388,7 +5578,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Apólice de Adversidade",
-   "number": "074",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-074&l=pt&a=Normal"
@@ -5407,7 +5597,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Floette Ange",
-   "number": "075",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-075&l=pt&a=Normal"
@@ -5426,7 +5616,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Tranquilidade do AZ",
-   "number": "076",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-076&l=pt&a=Normal"
@@ -5445,7 +5635,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Emma",
-   "number": "077",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-077&l=pt&a=Normal"
@@ -5464,7 +5654,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Torre Prisma",
-   "number": "080",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-080&l=pt&a=Normal"
@@ -5483,7 +5673,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Show da Roxie",
-   "number": "081",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-081&l=pt&a=Normal"
@@ -5502,7 +5692,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Cartão Vermelho Especial",
-   "number": "082",
+   "number": null,
    "price": 1.0,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-082&l=pt&a=Normal"
@@ -5521,7 +5711,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Tomo da Transformação",
-   "number": "083",
+   "number": null,
    "price": 0.5,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-083&l=pt&a=Normal"
@@ -5540,7 +5730,7 @@
    "kind": "c",
    "language": "pt",
    "name": "Ampharos",
-   "number": "090",
+   "number": null,
    "price": 25.0,
    "set": "Caos Ascendente",
    "target": "https://lojahotaru.com.br/carta.html?c=me04-090&l=pt&a=Holo"
