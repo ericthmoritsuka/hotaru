@@ -715,6 +715,71 @@
 
 	const fold = (text) => String(text || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
+	// A busca, como no card tracker (js/search-match.js, findByText): cada
+	// palavra vale em qualquer parte do texto ("thund" acha Thundurus) e em
+	// qualquer ordem. Só quando nada tem todas elas, um erro de digitação é
+	// perdoado (um numa palavra de 4 a 7 letras, dois numa de 8 ou mais), e
+	// ficam os nomes mais parecidos. Números não são perdoados.
+	// assets/admin.js tem a mesma função: é um módulo, e este arquivo não.
+	const editsToStart = (word, token) => {
+		const limit = word.length >= 8 ? 2 : word.length >= 4 ? 1 : 0;
+
+		if (!limit || !/^[a-z]+$/.test(word) || !/^[a-z]+$/.test(token) || token.length < word.length - limit) {
+			return Infinity;
+		}
+
+		let before = null;
+		let last = Array.from({length: token.length + 1}, (_, j) => j);
+
+		for (let i = 1; i <= word.length; i++) {
+			const row = [i];
+
+			for (let j = 1; j <= token.length; j++) {
+				row[j] = Math.min(last[j] + 1, row[j - 1] + 1, last[j - 1] + (word[i - 1] === token[j - 1] ? 0 : 1));
+
+				if (before && j > 1 && word[i - 1] === token[j - 2] && word[i - 2] === token[j - 1]) {
+					row[j] = Math.min(row[j], before[j - 2] + 1);
+				}
+			}
+
+			before = last;
+			last = row;
+		}
+
+		// O nome inteiro, ou o começo dele a partir de 4 letras.
+		const edits = Math.min(...last.filter((_, j) => j === token.length || j >= Math.max(4, word.length - limit)));
+
+		return edits <= limit ? edits : Infinity;
+	};
+
+	function findByText(items, typed, textOf) {
+		const plain = (word) => word.replace(/[^\p{L}\p{N}♀♂]/gu, '');
+		const words = fold(typed).split(/\s+/).filter(Boolean);
+
+		if (!words.length) {
+			return items;
+		}
+
+		const read = items.map((item) => {
+			const tokens = fold(textOf(item)).split(/\s+/).flatMap((token) => [token, plain(token)]);
+
+			return {item, text: tokens.join(' '), tokens: [...new Set(tokens)]};
+		});
+		const found = read.filter(({text}) => words.every((word) => text.includes(word)));
+
+		if (found.length) {
+			return found.map(({item}) => item);
+		}
+
+		const scored = read.map(({item, text, tokens}) => ({
+			edits: words.reduce((sum, word) => sum + (text.includes(word) ? 0 : Math.min(Infinity, ...tokens.map((token) => editsToStart(word, token)))), 0),
+			item,
+		}));
+		const best = Math.min(...scored.map(({edits}) => edits));
+
+		return best === Infinity ? [] : scored.filter(({edits}) => edits === best).map(({item}) => item);
+	}
+
 	const pictureUrl = (path) => (path ? `${SUPABASE_URL}/storage/v1/object/public/store/${path.split('/').map(encodeURIComponent).join('/')}` : null);
 
 	// Cria um elemento: attrs vira atributos (on* vira evento), children vira
@@ -1839,13 +1904,11 @@
 		}
 
 		function filtered() {
-			const words = fold(search.value).split(/\s+/).filter(Boolean);
+			const left = groups.filter((group) => (!setSelect.value || group.setName === setSelect.value)
+				&& (!languageSelect.value || group.language === languageSelect.value)
+				&& (!regionSelect.value || (group.regions || []).includes(regionSelect.value)));
 
-			return groups
-				.filter((group) => (!setSelect.value || group.setName === setSelect.value)
-					&& (!languageSelect.value || group.language === languageSelect.value)
-					&& (!regionSelect.value || (group.regions || []).includes(regionSelect.value))
-					&& words.every((word) => group.search.includes(word)))
+			return [...findByText(left, search.value, (group) => group.search)]
 				.sort(SORTS[sortSelect.value] || SORTS.set);
 		}
 
