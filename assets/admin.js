@@ -702,6 +702,71 @@ const MAX_RESULTS = 20;
 
 const fold = (text) => String(text || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
+// A busca, como no card tracker (js/search-match.js, findByText): cada
+// palavra vale em qualquer parte do texto ("thund" acha Thundurus) e em
+// qualquer ordem. Só quando nada tem todas elas, um erro de digitação é
+// perdoado (um numa palavra de 4 a 7 letras, dois numa de 8 ou mais), e
+// ficam os nomes mais parecidos. Números não são perdoados.
+// assets/catalogo.js tem a mesma função: ele não é um módulo.
+const editsToStart = (word, token) => {
+	const limit = word.length >= 8 ? 2 : word.length >= 4 ? 1 : 0;
+
+	if (!limit || !/^[a-z]+$/.test(word) || !/^[a-z]+$/.test(token) || token.length < word.length - limit) {
+		return Infinity;
+	}
+
+	let before = null;
+	let last = Array.from({length: token.length + 1}, (_, j) => j);
+
+	for (let i = 1; i <= word.length; i++) {
+		const row = [i];
+
+		for (let j = 1; j <= token.length; j++) {
+			row[j] = Math.min(last[j] + 1, row[j - 1] + 1, last[j - 1] + (word[i - 1] === token[j - 1] ? 0 : 1));
+
+			if (before && j > 1 && word[i - 1] === token[j - 2] && word[i - 2] === token[j - 1]) {
+				row[j] = Math.min(row[j], before[j - 2] + 1);
+			}
+		}
+
+		before = last;
+		last = row;
+	}
+
+	// O nome inteiro, ou o começo dele a partir de 4 letras.
+	const edits = Math.min(...last.filter((_, j) => j === token.length || j >= Math.max(4, word.length - limit)));
+
+	return edits <= limit ? edits : Infinity;
+};
+
+function findByText(items, typed, textOf) {
+	const plain = (word) => word.replace(/[^\p{L}\p{N}♀♂]/gu, '');
+	const words = fold(typed).split(/\s+/).filter(Boolean);
+
+	if (!words.length) {
+		return items;
+	}
+
+	const read = items.map((item) => {
+		const tokens = fold(textOf(item)).split(/\s+/).flatMap((token) => [token, plain(token)]);
+
+		return {item, text: tokens.join(' '), tokens: [...new Set(tokens)]};
+	});
+	const found = read.filter(({text}) => words.every((word) => text.includes(word)));
+
+	if (found.length) {
+		return found.map(({item}) => item);
+	}
+
+	const scored = read.map(({item, text, tokens}) => ({
+		edits: words.reduce((sum, word) => sum + (text.includes(word) ? 0 : Math.min(Infinity, ...tokens.map((token) => editsToStart(word, token)))), 0),
+		item,
+	}));
+	const best = Math.min(...scored.map(({edits}) => edits));
+
+	return best === Infinity ? [] : scored.filter(({edits}) => edits === best).map(({item}) => item);
+}
+
 const cardKey = (item) => `card|${item.card_id}|${item.language || ''}|${item.finish || ''}`;
 const itemKey = (item) => (item.kind === 'card' ? cardKey(item) : item.kind === 'set' ? `set|${item.set_name}` : `product|${item.product_id}`);
 
@@ -897,22 +962,16 @@ async function showFeatured(notice = '') {
 	}
 
 	function drawResults() {
-		const words = fold(search.value).split(/\s+/).filter(Boolean);
-
-		if (!words.length) {
+		if (!search.value.trim()) {
 			results.replaceChildren();
 
 			return;
 		}
 
-		const found = [...entries.values()]
+		const left = [...entries.values()]
 			.filter((entry) => !has(entry))
-			.map((entry) => ({entry, info: describe(entry, entries, products)}))
-			.filter(({info}) => {
-				const text = fold(`${info.name} ${info.meta}`);
-
-				return words.every((word) => text.includes(word));
-			})
+			.map((entry) => ({entry, info: describe(entry, entries, products)}));
+		const found = [...findByText(left, search.value, ({info}) => `${info.name} ${info.meta}`)]
 			// As coleções antes das cartas, depois pelo nome.
 			.sort((a, b) => (a.entry.kind === 'set' ? 0 : 1) - (b.entry.kind === 'set' ? 0 : 1) || a.info.name.localeCompare(b.info.name, 'pt-BR'))
 			.slice(0, MAX_RESULTS);
