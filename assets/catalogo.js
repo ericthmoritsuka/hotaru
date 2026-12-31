@@ -64,6 +64,7 @@
 	// O comprovante: foto, captura ou PDF de até 5 MB, como o bucket
 	// store-receipts aceita.
 	const RECEIPT_TYPES = {'application/pdf': 'pdf', 'image/heic': 'heic', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp'};
+	const RECEIPT_BY_EXT = {heic: 'image/heic', jpeg: 'image/jpeg', jpg: 'image/jpeg', pdf: 'application/pdf', png: 'image/png', webp: 'image/webp'};
 	const RECEIPT_MAX = 5 * 1024 * 1024;
 
 	const LANGUAGES = {
@@ -98,6 +99,7 @@
 		'hyper rare': 'Hyper Rare',
 		'illustration rare': 'Illustration Rare',
 		'mega hyper rare': 'Mega Hyper Rare',
+		'pikachu rare': 'Pikachu Rare',
 		promo: 'Promo',
 		'radiant rare': 'Radiant Rare',
 		rare: 'Rare',
@@ -408,6 +410,12 @@
 		'mega hyper rare': {
 			alt: 'O canto de uma carta Mega Hyper Rare: o código MEG, o número 188/132 e uma estrela dourada de quatro pontas com borda preta.',
 			text: 'A raridade mais alta das coleções Mega Evolução, com uma estrela dourada de quatro pontas e borda preta ao lado do número.',
+		},
+		// A numeração própria e a silhueta, lidas nas cartas 30th-023 a
+		// 30th-051 que a loja vende.
+		'pikachu rare': {
+			alt: 'O canto de uma carta Pikachu Rare: o código 30C, o número 023/128 e uma etiqueta amarela com a silhueta do Pikachu e o número 01/30.',
+			text: 'Um dos 30 Pikachu da coleção de 30 anos. Além do número da coleção, a carta tem uma numeração própria, de 01 a 30, ao lado da silhueta do Pikachu.',
 		},
 		'secret rare': {
 			alt: 'O canto de uma carta Secret Rare: o número 074/073, maior que o total da coleção.',
@@ -1078,6 +1086,15 @@
 	// Quantas cartas o carrinho leva: um kit conta as suas.
 	const cardCount = (items) => items.reduce((n, item) => n + (item.kind === 'kit' ? (item.ids || []).length : 1), 0);
 
+	// O carrinho contado: "3 cartas" quando só tem cartas, e "3 itens" quando
+	// leva um selado, sozinho ou num kit.
+	const cartText = (items) => {
+		const n = cardCount(items);
+		const cards = items.every((item) => (item.kind === 'kit' ? onlyCards(item.items || []) : item.kind !== 'sealed'));
+
+		return cards ? kitCards(n) : n === 1 ? '1 item' : `${n} itens`;
+	};
+
 	function drawCartCount(items = readCart()) {
 		for (const node of document.querySelectorAll('[data-cart-count]')) {
 			node.textContent = String(cardCount(items));
@@ -1089,7 +1106,7 @@
 		}
 
 		for (const link of document.querySelectorAll('.cart-link')) {
-			link.setAttribute('aria-label', cardCount(items) === 1 ? 'Carrinho, 1 carta' : `Carrinho, ${cardCount(items)} cartas`);
+			link.setAttribute('aria-label', `Carrinho, ${cartText(items)}`);
 		}
 	}
 
@@ -1217,8 +1234,10 @@
 	// tracker faz (js/catalog.js, cardDetailsQuery). A resposta fica neste
 	// navegador por uma semana, e a coleção é lida de novo antes disso só
 	// quando falta nela uma carta à venda (o TCGdex completa uma coleção nova
-	// aos poucos). Só o catálogo internacional, o único que a loja vende
-	// hoje; uma carta de outro catálogo fica sem região.
+	// aos poucos). As cartas coreanas e japonesas ficam no catálogo japonês,
+	// que o TCGdex responde com @locale (js/catalog.js localeOf, no card
+	// tracker); uma carta de outro catálogo fica sem região.
+	const DEX_LOCALES = {international: '', ja: ' @locale(lang: "ja")'};
 	const DEX_KEY = 'hotaru.dex';
 	const DEX_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 	const TCGDEX_GRAPHQL = `${TCGDEX}/graphql`;
@@ -1262,8 +1281,8 @@
 	}
 
 	// {id da carta: [números]} de uma coleção. Lança quando o TCGdex falha.
-	async function readSetDex(setId) {
-		const query = `{ cards(filters: {id: ${JSON.stringify(`${setId}-`)}}, pagination: {page: 1, itemsPerPage: 1000}) { id dexId } }`;
+	async function readSetDex(setId, locale) {
+		const query = `{ cards(filters: {id: ${JSON.stringify(`${setId}-`)}}, pagination: {page: 1, itemsPerPage: 1000})${locale} { id dexId } }`;
 		const response = await fetch(TCGDEX_GRAPHQL, {body: JSON.stringify({query}), headers: {'content-type': 'application/json'}, method: 'POST', signal: timeoutSignal(TCGDEX_TIMEOUT_MS)});
 
 		if (!response.ok) {
@@ -1290,7 +1309,7 @@
 		return out;
 	}
 
-	// Põe group.regions (ids) em cada carta do catálogo internacional.
+	// Põe group.regions (ids) em cada carta dos catálogos de DEX_LOCALES.
 	// Resolve true quando ao menos uma coleção respondeu.
 	async function addRegions(groups) {
 		const cache = readDexCache();
@@ -1298,17 +1317,20 @@
 		const bySet = new Map();
 
 		for (const group of groups) {
-			const setId = group.catalog === 'international' ? setIdOf(group.cardId) : null;
+			const setId = Object.hasOwn(DEX_LOCALES, group.catalog) ? setIdOf(group.cardId) : null;
 
 			if (setId) {
-				bySet.set(setId, [...(bySet.get(setId) || []), group]);
+				// A coleção internacional fica guardada só pelo id, como sempre.
+				const key = group.catalog === 'international' ? setId : `${group.catalog}|${setId}`;
+
+				bySet.set(key, [...(bySet.get(key) || []), group]);
 			}
 		}
 
 		let answered = false;
 
-		await Promise.all([...bySet].map(async ([setId, members]) => {
-			const saved = cache[setId];
+		await Promise.all([...bySet].map(async ([key, members]) => {
+			const saved = cache[key];
 			// Uma carta que o TCGdex não devolveu da última vez também conta como
 			// lida (misses), em vez de pedir a coleção toda a cada visita.
 			const known = (group) => Object.hasOwn(saved.cards, group.cardId) || now - Number((saved.misses || {})[group.cardId] || 0) < DEX_KEEP_MS;
@@ -1316,7 +1338,7 @@
 
 			if (!fresh) {
 				try {
-					const cards = await readSetDex(setId);
+					const cards = await readSetDex(setIdOf(members[0].cardId), DEX_LOCALES[members[0].catalog]);
 					const misses = {...((saved && saved.misses) || {})};
 
 					for (const group of members) {
@@ -1325,20 +1347,20 @@
 						}
 					}
 
-					cache[setId] = {at: now, cards, misses, seen: now};
+					cache[key] = {at: now, cards, misses, seen: now};
 				}
 				catch {
 					// Sem rede ou TCGdex fora do ar: usa o que estiver guardado.
 				}
 			}
 
-			const cards = cache[setId] && cache[setId].cards;
+			const cards = cache[key] && cache[key].cards;
 
 			if (!cards) {
 				return;
 			}
 
-			cache[setId].seen = now;
+			cache[key].seen = now;
 
 			answered = true;
 
@@ -1359,7 +1381,17 @@
 
 	const available = (n) => (n === 1 ? '1 disponível' : `${n} disponíveis`);
 
-	const setLine = (group) => [group.setName, group.number ? `nº ${group.number}` : null].filter(Boolean).join(' · ');
+	// O nome de uma coleção japonesa ou coreana vem como na carta, em outra
+	// escrita. O nome conhecido em letras latinas vai na frente, e a busca acha
+	// os dois; o endereço, os destaques e o filtro continuam pelo nome
+	// original. Uma coleção que não está aqui aparece como veio.
+	const SET_NAMES = {
+		'ストームエメラルダ': 'Storm Emeralda',
+		'스톰에메랄다': 'Storm Emeralda',
+	};
+	const setLabel = (name) => (SET_NAMES[name] ? `${SET_NAMES[name]} (${name})` : name || null);
+
+	const setLine = (group) => [setLabel(group.setName), group.number ? `nº ${group.number}` : null].filter(Boolean).join(' · ');
 
 	function shot(group, {link = true} = {}) {
 		const url = pictureUrl(group.imagePath);
@@ -1412,7 +1444,7 @@
 
 			button.disabled = !free.length || capped;
 			button.classList.toggle('quick-in', there > 0);
-			button.setAttribute('aria-label', capped ? `Um pedido leva até ${MAX_ORDER} cartas` : free.length ? `Adicionar ${fullName(group)} ao carrinho` : `${fullName(group)}: todas no carrinho`);
+			button.setAttribute('aria-label', capped ? `Um pedido leva até ${MAX_ORDER} itens` : free.length ? `Adicionar ${fullName(group)} ao carrinho` : `${fullName(group)}: todas no carrinho`);
 			button.replaceChildren(...label(capped ? `Limite de ${MAX_ORDER}` : there ? `No carrinho${there > 1 ? ` (${there})` : ''}` : 'Adicionar'));
 		}
 
@@ -1538,6 +1570,55 @@
 	// O último passo do caminho de uma página de produto é o nome dele
 	// (revisão de QA, QA-28); até a página carregar, fica "Carta", "Kit" ou
 	// "Selado".
+	// O que um buscador lê de uma carta, um selado ou um kit: a descrição, o
+	// endereço certo (canonical) e o produto com o preço (schema.org). O HTML
+	// destas páginas é um molde sem nada disso, porque o que está à venda só se
+	// sabe aqui. Com null, a página diz que não há produto e sai da busca.
+	const SITE = 'https://lojahotaru.com.br';
+
+	function describePage(item) {
+		const put = (selector, make) => {
+			const old = document.head.querySelector(selector);
+
+			if (old) {
+				old.remove();
+			}
+
+			if (item || selector === 'meta[name="robots"]') {
+				const node = make();
+
+				if (node) {
+					document.head.append(node);
+				}
+			}
+		};
+		const url = item && `${SITE}/${item.path}`;
+		const description = item && `${item.description}. ${brl(item.price)} na HOTARU.`;
+
+		put('meta[name="robots"]', () => (item ? null : el('meta', {content: 'noindex', name: 'robots'})));
+
+		if (item) {
+			put('meta[name="description"]', () => el('meta', {content: description, name: 'description'}));
+		}
+
+		put('link[rel="canonical"]', () => el('link', {href: url, rel: 'canonical'}));
+		put('#product-ld', () => el('script', {id: 'product-ld', type: 'application/ld+json'}, JSON.stringify({
+			'@context': 'https://schema.org',
+			'@type': 'Product',
+			description: item.description,
+			...(item.image ? {image: item.image} : {}),
+			name: item.name,
+			offers: {
+				'@type': 'Offer',
+				availability: 'https://schema.org/InStock',
+				price: Number(item.price).toFixed(2),
+				priceCurrency: 'BRL',
+				seller: {'@type': 'Organization', name: 'HOTARU'},
+				url,
+			},
+		})));
+	}
+
 	function setCrumb(text) {
 		const node = document.querySelector('[data-crumb]');
 
@@ -1838,10 +1919,10 @@
 
 		const params = new URLSearchParams(window.location.search);
 		const param = (name) => (params.get(name) || '').trim();
-		const sets = [...new Set(groups.map((group) => group.setName).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+		const sets = [...new Set(groups.map((group) => group.setName).filter(Boolean))].sort((a, b) => setLabel(a).localeCompare(setLabel(b), 'pt-BR'));
 		const languages = [...new Set(groups.map((group) => group.language).filter(Boolean))].sort((a, b) => languageName(a).localeCompare(languageName(b), 'pt-BR'));
 		const search = el('input', {'aria-label': 'Buscar cartas', class: 'card-search', placeholder: 'Buscar por nome ou coleção', type: 'search'});
-		const setSelect = el('select', {'aria-label': 'Coleção', class: 'card-set-select'}, el('option', {value: ''}, 'Todas as coleções'), sets.map((name) => el('option', {value: name}, name)));
+		const setSelect = el('select', {'aria-label': 'Coleção', class: 'card-set-select'}, el('option', {value: ''}, 'Todas as coleções'), sets.map((name) => el('option', {value: name}, setLabel(name))));
 		const languageSelect = el('select', {'aria-label': 'Idioma'}, el('option', {value: ''}, 'Todos os idiomas'), languages.map((code) => el('option', {value: code}, languageName(code))));
 		// Região aparece quando o TCGdex responde (addRegions); o lugar dela
 		// fica guardado, desligado, enquanto ele não responde, para a fila de
@@ -1867,7 +1948,7 @@
 		};
 
 		for (const group of groups) {
-			group.search = fold([group.name, group.setName, group.number, languageName(group.language), group.rarity, group.finish, finishSummary(group)].filter(Boolean).join(' '));
+			group.search = fold([group.name, setLabel(group.setName), group.number, languageName(group.language), group.rarity, group.finish, finishSummary(group)].filter(Boolean).join(' '));
 		}
 
 		// O que o endereço pede, sem diferenciar maiúsculas.
@@ -2004,7 +2085,20 @@
 			count.scrollIntoView({behavior: 'smooth', block: 'start'});
 		};
 		const picks = featuredCards(groups, featured);
-		const filters = el('div', {class: 'card-filters has-region'}, search, setSelect, languageSelect, regionSelect, sortSelect);
+		const filters = el('div', {class: 'card-filters has-region', id: 'buscar'}, search, setSelect, languageSelect, regionSelect, sortSelect);
+
+		// No celular, os kits e os destaques deixam a busca várias telas para
+		// baixo: o botão no alto da página (build.py) leva até ela.
+		const jump = document.querySelector('.search-jump');
+
+		if (jump) {
+			jump.hidden = false;
+			jump.onclick = (event) => {
+				event.preventDefault();
+				search.focus({preventScroll: true});
+				filters.scrollIntoView({block: 'start'});
+			};
+		}
 
 		root.replaceChildren(
 			picks.length ? featuredBand(picks.map((pick) => pickTile(pick, {onOpen: openSet})), 'Em destaque') : '',
@@ -2098,17 +2192,33 @@
 			: same.find((one) => plainFinish(one.finish)) || same[0];
 
 		if (!group) {
+			// O que ainda serve a quem abriu o link: a mesma carta em outro
+			// idioma ou acabamento e, sem nenhuma, cartas da mesma coleção.
+			const versions = groups.filter((one) => one.cardId === params.get('c'));
+			const setId = setIdOf(params.get('c') || '');
+			const near = versions.length ? versions : groups.filter((one) => setId && setIdOf(one.cardId) === setId).sort((a, b) => b.price - a.price).slice(0, 4);
+
 			root.replaceChildren(
-				message('Esta carta não está mais à venda.'),
+				message(versions.length ? `${versions[0].name}: esta versão da carta não está mais à venda.` : 'Esta carta não está mais à venda.'),
+				near.length ? el('h2', {class: 'featured-title'}, versions.length ? 'Outras versões à venda' : 'Da mesma coleção') : '',
+				near.length ? el('div', {class: 'products cards-grid card-near'}, near.map(tile)) : '',
 				el('a', {class: 'btn btn-navy', href: 'avulsas.html'}, 'Ver as cartas à venda')
 			);
 			document.title = 'Carta indisponível | HOTARU';
+			describePage(null);
 
 			return;
 		}
 
 		document.title = `${fullName(group)} | Cartas | HOTARU`;
 		setCrumb(group.name);
+		describePage({
+			description: [setLine(group), languageName(group.language), [...group.conditions].join(', ')].filter(Boolean).join(' · '),
+			image: pictureUrl(group.imagePath),
+			name: fullName(group),
+			path: cardHref(group),
+			price: group.price,
+		});
 
 		// A ficha separa as etiquetas: o brilho no Acabamento, e as marcas
 		// em linhas próprias, cada uma com o seu "?".
@@ -2117,7 +2227,7 @@
 		const shine = badges.find((badge) => badge.shine);
 		const listed = (list) => (list.length ? list.flatMap((badge, i) => [i ? ', ' : null, badge.text || badge.label, badgeHelp(badge)]) : null);
 		const facts = [
-			['Coleção', group.setName],
+			['Coleção', setLabel(group.setName)],
 			['Número', group.number],
 			['Idioma', languageName(group.language)],
 			['Raridade', group.rarity ? [group.rarity, badgeHelp(badges.find((badge) => badge.help === 'promo') || rarityBadge(group.rarity))] : null],
@@ -2215,7 +2325,7 @@
 					const cart = readCart();
 
 					if (cardCount(cart) + n > MAX_ORDER) {
-						status.textContent = `Um pedido leva até ${MAX_ORDER} cartas.`;
+						status.textContent = `Um pedido leva até ${MAX_ORDER} itens.`;
 
 						return;
 					}
@@ -2243,7 +2353,7 @@
 					// Quando não sobra cópia, o "Ir para o carrinho" da própria
 					// linha já leva adiante.
 					status.replaceChildren(take.length === 1 ? 'Adicionada ao carrinho.' : `${take.length} adicionadas ao carrinho.`, ...(free.length > take.length ? [' ', el('a', {href: 'pedido.html'}, 'Ver o carrinho')] : []));
-				}, type: 'button'}, capped ? `Limite de ${MAX_ORDER} cartas` : 'Adicionar ao carrinho');
+				}, type: 'button'}, capped ? `Limite de ${MAX_ORDER} itens` : 'Adicionar ao carrinho');
 				const inside = total - free.length;
 
 				return el('div', {class: 'buy-line'},
@@ -2391,7 +2501,10 @@
 	const RECEIPT_CLOSED = `Este pedido não aceita mais comprovantes. Se você já pagou, mande o comprovante para ${EMAIL} com o código do pedido.`;
 
 	async function sendReceipt(order, file) {
-		const ext = RECEIPT_TYPES[file.type];
+		// Alguns celulares entregam a foto ou o PDF sem dizer o tipo: a
+		// extensão do arquivo diz.
+		const type = file.type || RECEIPT_BY_EXT[(/\.([a-z0-9]+)$/i.exec(file.name || '') || ['', ''])[1].toLowerCase()] || '';
+		const ext = RECEIPT_TYPES[type];
 
 		if (!ext) {
 			throw new Error('Envie uma foto (JPG, PNG, WEBP ou HEIC) ou um PDF.');
@@ -2405,7 +2518,7 @@
 		const path = `${order.receiptToken}/${random}.${ext}`;
 		const upload = await fetch(`${SUPABASE_URL}/storage/v1/object/store-receipts/${path}`, {
 			body: file,
-			headers: {apikey: SUPABASE_KEY, 'Content-Type': file.type, 'x-upsert': 'false'},
+			headers: {apikey: SUPABASE_KEY, 'Content-Type': type, 'x-upsert': 'false'},
 			method: 'POST',
 		}).catch(() => null);
 
@@ -2571,7 +2684,7 @@
 
 	const itemText = (item) => (item.kind === 'kit' ? `Kit ${item.name} (${kitCount(item.items)}: ${item.items.map((one) => one.name).join(', ')}) · ${brl(item.price)}` : singleText(item));
 
-	const singleText = (item) => `${item.name} (${[item.setName, item.number ? `nº ${item.number}` : null, languageName(item.language)].filter(Boolean).join(', ')}) · ${brl(item.price)}`;
+	const singleText = (item) => `${item.name} (${[setLabel(item.setName), item.number ? `nº ${item.number}` : null, languageName(item.language)].filter(Boolean).join(', ')}) · ${brl(item.price)}`;
 
 	// A linha da entrega de um pedido com endereço, ou null na retirada.
 	const deliveryText = (order) => (order.delivery === 'address' ? `Entrega no seu endereço: ${order.deliveryFee > 0 ? brl(order.deliveryFee) : 'grátis'}, já no total.` : null);
@@ -2741,14 +2854,14 @@
 	const ORDER_ERRORS = {
 		'A card is in the order twice.': 'Há uma carta repetida no pedido. Tire a repetida do carrinho e feche de novo.',
 		'Choose hand-off or delivery.': 'Escolha entre retirar em mãos e receber no seu endereço.',
-		'An order holds 1 to 20 cards.': 'Um pedido leva de 1 a 20 cartas.',
+		'An order holds 1 to 20 cards.': 'Um pedido leva de 1 a 20 itens.',
 		'An order holds up to 10 kits.': 'Um pedido leva até 10 kits.',
 		'The complement holds up to 80 characters.': 'O complemento leva até 80 caracteres.',
 		'The note holds up to 500 characters.': 'A observação leva até 500 caracteres.',
 		'The reference point holds up to 120 characters.': 'O ponto de referência leva até 120 caracteres.',
 		'The shop is holding too many unpaid orders right now. Try again later.': 'A loja está com muitos pedidos esperando pagamento agora. Tente de novo mais tarde.',
-		'This connection already has orders waiting for payment. Pay one of them first.': 'Esta conexão já tem pedidos esperando o Pix. Pague um deles antes de fazer outro.',
-		'This connection is holding too many cards in unpaid orders. Pay one of them first.': 'Esta conexão já está segurando cartas demais em pedidos sem pagamento. Pague um deles antes de fazer outro.',
+		'This connection already has orders waiting for payment. Pay one of them first.': `Já há muitos pedidos esperando o Pix nesta conexão. Quem usa o mesmo Wi-Fi conta junto: se nenhum é seu, desligue o Wi-Fi, use os dados do celular e tente de novo, ou escreva para ${EMAIL}.`,
+		'This connection is holding too many cards in unpaid orders. Pay one of them first.': `Já há itens demais reservados em pedidos desta conexão. Quem usa o mesmo Wi-Fi conta junto: se nenhum é seu, desligue o Wi-Fi, use os dados do celular e tente de novo, ou escreva para ${EMAIL}.`,
 		'This phone already has orders waiting for payment. Pay one of them first.': 'Este telefone já tem um pedido esperando o Pix. Pague esse pedido antes de fazer outro.',
 		'Type a name of up to 80 characters.': 'Escreva um nome de até 80 caracteres.',
 		'Type a phone number of up to 40 characters.': 'Escreva um WhatsApp ou telefone de até 40 caracteres.',
@@ -3077,7 +3190,7 @@
 			close();
 		});
 
-		const OFFLINE = 'Não foi possível conferir as cartas agora. Tente de novo em instantes.';
+		const OFFLINE = 'Não foi possível conferir o carrinho agora. Tente de novo em instantes.';
 		// As cartas de um pedido cuja resposta se perdeu (revisões M3 e M1).
 		// A conferência as vê reservadas, talvez pelo próprio pedido, e por
 		// isso elas continuam valendo para um novo toque em Fechar pedido, com
@@ -3232,7 +3345,7 @@
 						el('p', {class: 'cart-name'}, el('a', {href: item.kind === 'kit' ? kitHref(item) : item.kind === 'sealed' ? `selado.html?id=${encodeURIComponent(item.productId)}` : `carta.html?c=${encodeURIComponent(item.cardId)}&l=${encodeURIComponent(item.language)}${item.finish ? `&a=${encodeURIComponent(item.finish)}` : ''}`}, item.kind === 'kit' ? `Kit ${item.name}` : item.name)),
 						el('p', {class: 'cart-meta'}, item.kind === 'kit'
 							? `${kitCount(item.items)}: ${item.items.map((one) => [one.name, one.condition].filter(Boolean).join(', ')).join(' · ')}`
-							: withFinishHelp([item.setName, item.number ? `nº ${item.number}` : null, languageName(item.language), conditionPart(item.condition)], finishWords(item.finish, item.cardId, {normal: true}))),
+							: withFinishHelp([setLabel(item.setName), item.number ? `nº ${item.number}` : null, languageName(item.language), conditionPart(item.condition)], finishWords(item.finish, item.cardId, {normal: true}))),
 						off ? el('p', {class: `cart-warn cart-warn-${status}`}, el('strong', null, (item.kind === 'kit' ? KIT_NOTICES : NOTICES)[status][0]), ` ${(item.kind === 'kit' ? KIT_NOTICES : NOTICES)[status][1]}`) : null,
 						off ? offerLine(item) : null,
 						note && !off ? el('p', {class: 'cart-changed'}, `O preço mudou: era ${brl(note.from)}, agora é ${brl(note.to)}.`) : null,
@@ -3252,12 +3365,12 @@
 
 			// Cada parte fica inteira na linha: no celular a quebra cai entre as partes, nunca no meio do valor.
 			const parts = !free.length ? []
-				: zone ? [`Itens: ${brl(total)} (${kitCards(cardCount(free))})`, `Entrega: ${fee > 0 ? brl(fee) : 'grátis'}`, `Total: ${brl(total + fee)}`]
-					: [`Total: ${brl(total)} (${kitCards(cardCount(free))})`];
+				: zone ? [`Itens: ${brl(total)} (${cartText(free)})`, `Entrega: ${fee > 0 ? brl(fee) : 'grátis'}`, `Total: ${brl(total + fee)}`]
+					: [`Total: ${brl(total)} (${cartText(free)})`];
 			totalLine.replaceChildren(...parts.flatMap((part, n) => (n ? [' · ', el('span', null, part)] : [el('span', null, part)])));
 			noticeLine.textContent = notice;
 			clean.hidden = !offCount;
-			submit.textContent = free.length ? `Fechar pedido com ${kitCards(cardCount(free))}` : 'Fechar pedido';
+			submit.textContent = free.length ? `Fechar pedido com ${cartText(free)}` : 'Fechar pedido';
 			submit.disabled = busy || !checked || !free.length;
 
 			if (!root.contains(form)) {
@@ -3302,10 +3415,10 @@
 				const lost = cart.filter((item) => before[item.id] === 'available' && result.statuses[item.id] && result.statuses[item.id] !== 'available').length;
 
 				if (changed) {
-					notice = 'Alguns preços mudaram desde que você adicionou as cartas. Confira o total abaixo.';
+					notice = 'Alguns preços mudaram desde que você montou o carrinho. Confira o total abaixo.';
 				}
 				else if (lost) {
-					notice = lost === 1 ? 'Uma carta ficou indisponível desde a última conferência.' : `${lost} cartas ficaram indisponíveis desde a última conferência.`;
+					notice = lost === 1 ? 'Um item ficou indisponível desde a última conferência.' : `${lost} itens ficaram indisponíveis desde a última conferência.`;
 				}
 				else if (notice === OFFLINE) {
 					notice = '';
@@ -3328,6 +3441,22 @@
 				clearInterval(timer);
 				timer = null;
 			}
+		}
+
+		// Depois de um toque em Fechar pedido, o aviso acima do carrinho pode
+		// estar várias telas para cima no celular, e o botão parecia não fazer
+		// nada (auditoria de 2026-12-30): a página vai até ele, e o foco vai
+		// junto. Sem aviso, a primeira linha indisponível diz o que houve.
+		function showNotice() {
+			const target = noticeLine.textContent ? noticeLine : list.querySelector('.cart-off') || list;
+
+			if (!target.isConnected) {
+				return;
+			}
+
+			target.setAttribute('tabindex', '-1');
+			target.focus({preventScroll: true});
+			target.scrollIntoView({block: 'center'});
 		}
 
 		async function close() {
@@ -3386,18 +3515,32 @@
 			const items = freeItems();
 
 			// Um preço mudou agora há pouco: o comprador vê o total novo antes
-			// de fechar, em vez de descobrir na tela do Pix.
+			// de fechar, em vez de descobrir na tela do Pix. O aviso fica acima
+			// do carrinho, então a página vai até ele (showNotice).
 			if (fresh.ok && fresh.changed) {
 				busy = false;
 				notice = 'Os preços mudaram agora há pouco. Confira o total abaixo e feche o pedido de novo.';
 				draw();
+				showNotice();
 
 				return;
 			}
 
 			if (!fresh.ok || !items.length) {
 				busy = false;
+
+				// Sem conexão, a resposta fica ao lado do botão que foi tocado:
+				// não há nada para conferir no carrinho.
+				if (!fresh.ok) {
+					notice = '';
+					formError.textContent = OFFLINE;
+				}
+
 				draw();
+
+				if (fresh.ok) {
+					showNotice();
+				}
 
 				return;
 			}
@@ -3437,8 +3580,9 @@
 
 			if (result && (Array.isArray(result.unavailable) || Array.isArray(result.unavailable_kits))) {
 				busy = false;
-				notice = 'Alguém fechou um pedido com uma das suas cartas antes de você. Confira o carrinho e feche de novo com as que sobraram.';
+				notice = 'Alguém fechou um pedido com um dos seus itens antes de você. Confira o carrinho e feche de novo com o que sobrou.';
 				await check();
+				showNotice();
 
 				return;
 			}
@@ -3449,7 +3593,7 @@
 				busy = false;
 				endOrderAttempt();
 				// No aviso de erro, que a conferência abaixo não sobrescreve.
-				formError.textContent = `Esse pedido venceu: o prazo para pagar acabou e as cartas voltaram para o catálogo. Elas continuam no seu carrinho: feche o pedido de novo. Dúvidas? Escreva para ${EMAIL}.`;
+				formError.textContent = `Esse pedido venceu: o prazo para pagar acabou e os itens voltaram para o catálogo. Elas continuam no seu carrinho: feche o pedido de novo. Dúvidas? Escreva para ${EMAIL}.`;
 				draw();
 				check();
 
@@ -3524,16 +3668,16 @@
 	// ------------------------------------------------------- my orders
 
 	const STATUS_TEXT = {
-		cancelled: 'Cancelado: as cartas voltaram para o catálogo.',
+		cancelled: 'Cancelado: os itens voltaram para o catálogo.',
 		delivered: 'Entregue. Obrigado pela compra!',
-		expired: 'Vencido: o pagamento não chegou em 48 horas, e as cartas voltaram para o catálogo.',
+		expired: 'Vencido: o pagamento não chegou em 48 horas, e os itens voltaram para o catálogo.',
 		paid: 'Pagamento confirmado. O Eric vai combinar a entrega com você.',
 	};
 
 	// Um pedido com comprovante espera a conferência do Eric por até 7 dias
 	// a partir do primeiro comprovante (store-hardening.sql versão 10, Eric,
 	// 2026-12-10); vencido assim, não foi o pagamento que faltou.
-	const EXPIRED_RECEIPT_TEXT = 'Vencido: o comprovante não foi confirmado em 7 dias, e as cartas voltaram para o catálogo. Fale com o Eric se você já pagou.';
+	const EXPIRED_RECEIPT_TEXT = 'Vencido: o comprovante não foi confirmado em 7 dias, e os itens voltaram para o catálogo. Fale com o Eric se você já pagou.';
 
 	// O texto de um pedido fechado: o pago com endereço diz para onde vão as
 	// cartas, e o vencido com comprovante diz que faltou a conferência.
@@ -3850,12 +3994,20 @@
 				el('a', {class: 'btn btn-navy', href: 'selados.html'}, 'Ver os selados à venda')
 			);
 			document.title = 'Produto indisponível | HOTARU';
+			describePage(null);
 
 			return;
 		}
 
 		document.title = `${product.name} | Selados | HOTARU`;
 		setCrumb(product.name);
+		describePage({
+			description: [product.category, languageName(product.language), 'produto lacrado'].filter(Boolean).join(' · '),
+			image: pictureUrl(product.photos[0]),
+			name: product.name,
+			path: `selado.html?id=${encodeURIComponent(product.id)}`,
+			price: product.price,
+		});
 
 		const main = sealedShot(product, {link: false});
 		const thumbs = product.photos.length > 1
@@ -3901,7 +4053,12 @@
 					return;
 				}
 
-				writeCart([...cart, ...take.map((unit) => sealedItem(product, unit))]);
+				// O carrinho de agora: outra aba pode ter mudado o carrinho durante
+				// a conferência.
+				const now = readCart();
+				const there = new Set(now.map((item) => item.id));
+
+				writeCart([...now, ...take.filter((unit) => !there.has(unit)).map((unit) => sealedItem(product, unit))]);
 				drawBuy();
 				status.replaceChildren(take.length === 1 ? 'Adicionado ao carrinho.' : `${take.length} adicionados ao carrinho.`, ...(free.length > take.length ? [' ', el('a', {href: 'pedido.html'}, 'Ver o carrinho')] : []));
 			}, type: 'button'}, capped ? `Limite de ${MAX_ORDER} itens` : 'Adicionar ao carrinho');
@@ -4136,7 +4293,7 @@
 
 			button.disabled = there || capped || kitClash(kit);
 			button.classList.toggle('quick-in', there);
-			button.setAttribute('aria-label', there ? `${kit.name}: no carrinho` : capped ? `Um pedido leva até ${MAX_ORDER} cartas` : `Adicionar ${kit.name} ao carrinho`);
+			button.setAttribute('aria-label', there ? `${kit.name}: no carrinho` : capped ? `Um pedido leva até ${MAX_ORDER} itens` : `Adicionar ${kit.name} ao carrinho`);
 			button.replaceChildren(...(status ? [] : [icon()]), there ? 'No carrinho' : capped ? `Limite de ${MAX_ORDER}` : (status ? 'Adicionar o kit ao carrinho' : 'Adicionar'));
 		}
 
@@ -4157,7 +4314,7 @@
 			const removed = addKit(kit);
 
 			if (removed === null) {
-				button.textContent = `Até ${MAX_ORDER} cartas`;
+				button.textContent = `Até ${MAX_ORDER} itens`;
 
 				return;
 			}
@@ -4227,7 +4384,7 @@
 				el('div', null,
 					el('p', {class: 'eyebrow'}, 'Kits'),
 					el('h2', null, kits.length === 1 ? 'Um kit à venda' : `${kits.length} kits à venda`),
-					el('p', null, 'Cartas que saem juntas por menos do que separadas.'))),
+					el('p', null, kits.every((kit) => onlyCards(kit.items)) ? 'Cartas que saem juntas por menos do que separadas.' : 'Itens que saem juntos por menos do que separados.'))),
 			kitGrid(kits)
 		);
 		root.hidden = false;
@@ -4245,11 +4402,19 @@
 				el('a', {class: 'btn btn-navy', href: 'avulsas.html'}, 'Ver as cartas à venda')
 			);
 			document.title = 'Kit indisponível | HOTARU';
+			describePage(null);
 
 			return;
 		}
 
 		document.title = `${kit.name} | Kits | HOTARU`;
+		describePage({
+			description: `Kit · ${kitCount(kit.items)}: ${kit.items.map((item) => item.name).join(' · ')}`,
+			image: pictureUrl((kit.items.find((item) => item.imagePath) || {}).imagePath),
+			name: kit.name,
+			path: kitHref(kit),
+			price: kit.price,
+		});
 		setCrumb(kit.name);
 
 		const status = el('p', {'aria-live': 'polite', class: 'buy-status', role: 'status'});
@@ -4258,8 +4423,8 @@
 			el('div', null,
 				el('p', {class: 'kit-card-name'}, el('a', {href: kitItemHref(item)}, item.name)),
 				item.kind === 'sealed'
-					? el('p', {class: 'kit-card-meta'}, ['Selado', item.setName, item.language ? languageName(item.language) : null].filter(Boolean).join(' · '))
-					: el('p', {class: 'kit-card-meta'}, withFinishHelp([item.setName, item.number ? `nº ${item.number}` : null, languageName(item.language), conditionPart(item.condition)], finishWords(item.finish, item.cardId))),
+					? el('p', {class: 'kit-card-meta'}, ['Selado', setLabel(item.setName), item.language ? languageName(item.language) : null].filter(Boolean).join(' · '))
+					: el('p', {class: 'kit-card-meta'}, withFinishHelp([setLabel(item.setName), item.number ? `nº ${item.number}` : null, languageName(item.language), conditionPart(item.condition)], finishWords(item.finish, item.cardId))),
 				el('p', {class: 'kit-card-alone'}, `${item.kind === 'sealed' ? 'Separado' : 'Separada'}: ${brl(item.price)}`)))));
 
 		root.replaceChildren(el('div', {class: 'card-detail kit-detail'},

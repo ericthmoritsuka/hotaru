@@ -59,7 +59,7 @@ try {
 		await ctx.context.close();
 	});
 
-	for (const [status, extra, expected] of [['cancelled', {}, /Pedido HTR-0042: Cancelado: as cartas voltaram para o catálogo\./], ['paid', {}, /Pedido HTR-0042: Pagamento confirmado\. O Eric vai combinar a entrega com você\./], ['paid', {delivered_at: '2026-12-02T00:00:00Z'}, /Pedido HTR-0042: Entregue\. Obrigado pela compra!/], ['expired', {}, /Pedido HTR-0042: Vencido/]]) {
+	for (const [status, extra, expected] of [['cancelled', {}, /Pedido HTR-0042: Cancelado: os itens voltaram para o catálogo\./], ['paid', {}, /Pedido HTR-0042: Pagamento confirmado\. O Eric vai combinar a entrega com você\./], ['paid', {delivered_at: '2026-12-02T00:00:00Z'}, /Pedido HTR-0042: Entregue\. Obrigado pela compra!/], ['expired', {}, /Pedido HTR-0042: Vencido/]]) {
 		await check(`M1: a ${status}${extra.delivered_at ? ' and delivered' : ''} order shows its state and no Pix`, async () => {
 			const ctx = await cartPage({orders: [row({status, ...extra})]});
 
@@ -138,7 +138,7 @@ try {
 	// 7 days; one that lapsed so says the receipt was not confirmed, not
 	// that the payment never came, on Meus pedidos and on the cart page.
 	await check('v10: an order that expired with a receipt says the receipt was not confirmed in 7 days', async () => {
-		const RECEIPT = 'Vencido: o comprovante não foi confirmado em 7 dias, e as cartas voltaram para o catálogo. Fale com o Eric se você já pagou.';
+		const RECEIPT = 'Vencido: o comprovante não foi confirmado em 7 dias, e os itens voltaram para o catálogo. Fale com o Eric se você já pagou.';
 		const ctx = await open(browser, {height: 844, width: 390}, {orders: [row({receipt_at: '2026-12-02T00:00:00Z', status: 'expired', reserved_until: inMinutes(-10)})]});
 
 		await ctx.page.goto(`${ORIGIN}/meus-pedidos.html?p=${TOKEN}`);

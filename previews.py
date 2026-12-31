@@ -376,17 +376,38 @@ def run(catalog, sealed, bundles, out, images=True, log=print):
     return counts
 
 
+# Com menos que isto à venda antes, um catálogo vazio pode ser verdade.
+EMPTY_GUARD = 10
+
+
+def check_not_empty(catalog, out):
+    """Um catálogo que responde vazio logo depois de ter muitas cartas é, quase
+    sempre, um problema na leitura: sem esta parada, todas as prévias virariam
+    "Vendida" de uma vez."""
+    state_file = out / STATE
+    if catalog or not state_file.exists():
+        return
+    state = json.loads(state_file.read_text(encoding="utf-8"))
+    before = sum(1 for key, one in state.items() if key.startswith("c/") and not one.get("sold"))
+    if before >= EMPTY_GUARD:
+        raise SystemExit(f"store_catalog veio vazio, mas havia {before} cartas à venda: nada foi mudado. "
+                         "Se a loja ficou mesmo sem cartas, rode com --allow-empty.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--out", type=pathlib.Path, default=ROOT)
     parser.add_argument("--fixture", type=pathlib.Path, help="JSON com store_catalog, store_sealed e store_bundles, no lugar do Supabase")
     parser.add_argument("--no-images", action="store_true", help="não baixa fotos nem faz imagens")
+    parser.add_argument("--allow-empty", action="store_true", help="aceita um catálogo sem nenhuma carta")
     args = parser.parse_args()
     if args.fixture:
         data = json.loads(args.fixture.read_text(encoding="utf-8"))
     else:
         data = {name: rpc(name) for name in ("store_catalog", "store_sealed", "store_bundles")}
     args.out.mkdir(parents=True, exist_ok=True)
+    if not args.allow_empty:
+        check_not_empty(data["store_catalog"], args.out)
     counts = run(data["store_catalog"], data["store_sealed"], data["store_bundles"], args.out,
                  images=not args.no_images, log=lambda m: print(m, file=sys.stderr))
     print(f"{counts['live']} à venda, {counts['sold']} fora da venda, {counts['written']} páginas gravadas")

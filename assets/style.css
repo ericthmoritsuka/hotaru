@@ -1739,6 +1739,29 @@ a.tcard:focus-visible { outline: 3px solid var(--lime); outline-offset: 4px; }
 .pagehead.compact .crumbs { margin: 0; }
 .crumbs [data-crumb] { color: var(--ink); }
 
+/* O atalho para a busca, no alto de avulsas.html, só no celular, onde os kits
+   e os destaques a deixam várias telas para baixo. */
+.pagehead .search-jump { display: none; }
+
+@media (max-width: 720px) {
+  .pagehead .search-jump:not([hidden]) { display: inline-flex; margin-top: 16px; }
+  #buscar { scroll-margin-top: 16px; }
+
+  /* Os kits de avulsas.html numa fila que desliza, em vez de empilhados. */
+  .kits-all .kit-grid {
+    display: flex;
+    gap: 14px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    margin: 0 -18px;
+    padding: 4px 18px 12px;
+    scroll-padding: 0 18px;
+  }
+  .kits-all .kit-grid > .kit-item { flex: 0 0 62%; max-width: 260px; scroll-snap-align: start; }
+}
+
+.card-near { margin-bottom: 26px; }
+
 /* Tudo da linha de compra já no carrinho: o aviso e o botão para seguir. */
 .buy-all-in { margin: 8px 0 0; display: flex; gap: 10px 16px; align-items: center; flex-wrap: wrap; }
 .buy-all-in p { margin: 0; font-size: 0.9rem; color: var(--ink-soft); }

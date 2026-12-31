@@ -280,8 +280,10 @@ function productForm(product, {onDone}) {
 		const picked = [...files.files].slice(0, room);
 
 		photos = [...photos, ...picked.map((file) => ({file, url: URL.createObjectURL(file)}))];
+		const tooMany = files.files.length > room;
+
 		files.value = '';
-		status.textContent = files.files.length > room ? `Até ${MAX_PHOTOS} fotos por produto.` : '';
+		status.textContent = tooMany ? `Até ${MAX_PHOTOS} fotos por produto.` : '';
 		drawPhotos();
 	});
 
