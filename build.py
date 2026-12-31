@@ -191,7 +191,7 @@ home = f'''
       <div>
         <p class="eyebrow">Kits</p>
         <h2>Leve junto, pague menos</h2>
-        <p>Cartas que saem juntas por menos do que separadas.</p>
+        <p>Itens que saem juntos por menos do que separados.</p>
       </div>
       <a class="more" href="avulsas.html">Ver as cartas</a>
     </div>
@@ -302,6 +302,7 @@ avulsas = f'''
     <p class="crumbs"><a href="index.html">Início</a> &nbsp;/&nbsp; Cartas</p>
     <h1>Cartas avulsas</h1>
     <p>As cartas à venda agora. Ponha no carrinho, feche o pedido e pague com Pix: a entrega é combinada com você.</p>
+    <a class="btn btn-navy search-jump" href="#buscar" hidden>Buscar uma carta</a>
   </div>
 </div>
 
@@ -356,7 +357,7 @@ pedido = f'''
   <div class="wrap">
     <p class="crumbs"><a href="index.html">Início</a> &nbsp;/&nbsp; Carrinho</p>
     <h1>Carrinho</h1>
-    <p>O carrinho não reserva as cartas: elas ficam com quem fechar o pedido primeiro. Fechado o pedido, você paga com Pix em até 48 horas. Com o comprovante enviado, o pedido espera a conferência do Eric por até 7 dias.</p>
+    <p>O carrinho não reserva nada: os itens ficam com quem fechar o pedido primeiro. Fechado o pedido, você paga com Pix em até 48 horas. Com o comprovante enviado, o pedido espera a conferência do Eric por até 7 dias.</p>
   </div>
 </div>
 
@@ -612,10 +613,31 @@ page("sobre", "Sobre nós | HOTARU, Recife/PE", sobre, "sobre.html",
 
 
 # --------------------------------------------------------------------------
-# Ajuda
+# Ajuda (o link fica no rodapé de todas as páginas)
 # --------------------------------------------------------------------------
 
+# As respostas dizem só o que a loja já faz hoje. Trocas e devoluções ainda não
+# estão aqui: a regra é do Eric, que precisa decidir antes.
 FAQ = [
+    ("Como eu compro?",
+     "Ponha as cartas e os selados no carrinho e feche o pedido com o seu nome e um telefone. "
+     "O carrinho não reserva nada: os itens ficam com quem fechar o pedido primeiro. "
+     "Cada pedido leva até 20 itens."),
+    ("Como eu pago?",
+     "Com Pix, em até 48 horas depois de fechar o pedido. O QR Code e o código copia e cola aparecem "
+     "na tela seguinte, onde você também envia o comprovante. Sem pagamento até o prazo, o pedido é "
+     "cancelado e os itens voltam para o catálogo."),
+    ("Paguei. E agora?",
+     "Com o comprovante enviado, os itens continuam reservados enquanto o Eric confere o pagamento, por "
+     "até 7 dias. Você acompanha o pedido em "
+     '<a href="meus-pedidos.html">Meus pedidos</a>, no mesmo navegador em que comprou.'),
+    ("Como eu recebo?",
+     "O Eric combina a entrega com você pelo telefone que você deixou no pedido."),
+    ("Qual é o estado das cartas?",
+     "O estado aparece na página de cada carta. Near Mint é o melhor da escala. "
+     "Uma carta em outro estado tem uma etiqueta, e o ? ao lado explica o que esperar."),
+    ("Os selados são lacrados?",
+     "Sim. As fotos são do próprio produto."),
     ("Vocês têm loja física?",
      "Não. A HOTARU é uma loja 100% virtual, sem endereço para visitar."),
     ("Onde aprendo mais sobre colecionar cartas?",

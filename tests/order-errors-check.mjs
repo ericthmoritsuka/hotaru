@@ -30,12 +30,12 @@ const CARD = listing('sv-001', 'Carta Um', {id: 'c-1', price_brl: 30});
 // What the server says, and what the buyer must read.
 const MESSAGES = {
 	'A card is in the order twice.': 'Há uma carta repetida no pedido. Tire a repetida do carrinho e feche de novo.',
-	'An order holds 1 to 20 cards.': 'Um pedido leva de 1 a 20 cartas.',
+	'An order holds 1 to 20 cards.': 'Um pedido leva de 1 a 20 itens.',
 	'An order holds up to 10 kits.': 'Um pedido leva até 10 kits.',
 	'The note holds up to 500 characters.': 'A observação leva até 500 caracteres.',
 	'The shop is holding too many unpaid orders right now. Try again later.': 'A loja está com muitos pedidos esperando pagamento agora. Tente de novo mais tarde.',
-	'This connection already has orders waiting for payment. Pay one of them first.': 'Esta conexão já tem pedidos esperando o Pix. Pague um deles antes de fazer outro.',
-	'This connection is holding too many cards in unpaid orders. Pay one of them first.': 'Esta conexão já está segurando cartas demais em pedidos sem pagamento. Pague um deles antes de fazer outro.',
+	'This connection already has orders waiting for payment. Pay one of them first.': 'Já há muitos pedidos esperando o Pix nesta conexão. Quem usa o mesmo Wi-Fi conta junto: se nenhum é seu, desligue o Wi-Fi, use os dados do celular e tente de novo, ou escreva para hotaru.loja@gmail.com.',
+	'This connection is holding too many cards in unpaid orders. Pay one of them first.': 'Já há itens demais reservados em pedidos desta conexão. Quem usa o mesmo Wi-Fi conta junto: se nenhum é seu, desligue o Wi-Fi, use os dados do celular e tente de novo, ou escreva para hotaru.loja@gmail.com.',
 	'This phone already has orders waiting for payment. Pay one of them first.': 'Este telefone já tem um pedido esperando o Pix. Pague esse pedido antes de fazer outro.',
 	'Type a name of up to 80 characters.': 'Escreva um nome de até 80 caracteres.',
 	'Type a phone number of up to 40 characters.': 'Escreva um WhatsApp ou telefone de até 40 caracteres.',

@@ -72,7 +72,7 @@ python3 previews.py --out /tmp/previa  # ou em outra pasta
 | `meus-pedidos.html` | Os pedidos feitos neste navegador ou abertos pelo link privado |
 | `blog.html`, `post.html` | O blog |
 | `sobre.html` | A história da HOTARU e o canal do YouTube |
-| `ajuda.html` | Perguntas frequentes; sem link no menu por enquanto |
+| `ajuda.html` | Perguntas frequentes; o link fica no rodapé |
 | `admin.html` | Administração, só para o Eric |
 
 `loja.html`, `carrinho.html` e os doze `produto-*.html` são endereços da

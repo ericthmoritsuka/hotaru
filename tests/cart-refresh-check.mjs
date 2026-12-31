@@ -52,7 +52,7 @@ try {
 		await ready(priced.page);
 		assert.equal(plain(await priced.page.locator('.cart-price').textContent()), 'R$ 45,00');
 		assert.equal(plain(await priced.page.locator('.cart-changed').textContent()), 'O preço mudou: era R$ 30,00, agora é R$ 45,00.');
-		assert.match(plain(await priced.page.locator('.cart-notice').textContent()), /Alguns preços mudaram desde que você adicionou as cartas/);
+		assert.match(plain(await priced.page.locator('.cart-notice').textContent()), /Alguns preços mudaram desde que você montou o carrinho/);
 		assert.equal(plain(await priced.page.locator('.cart-total').textContent()), 'Total: R$ 45,00 (1 carta)');
 		assert.deepEqual(await priced.page.evaluate(() => JSON.parse(localStorage.getItem('hotaru.cart')).map((one) => one.price)), [45], 'the new price is kept');
 	});
@@ -223,7 +223,7 @@ try {
 
 		await tabB.evaluate((list) => localStorage.setItem('hotaru.cart', JSON.stringify(list)), twenty);
 		await tabA.page.waitForFunction(() => [...document.querySelectorAll('.cards-grid .quick-add')].every((button) => button.disabled && button.textContent.includes('Limite de 20')));
-		assert.match(await tabA.page.locator('.cards-grid .quick-add').first().getAttribute('aria-label'), /Um pedido leva até 20 cartas/);
+		assert.match(await tabA.page.locator('.cards-grid .quick-add').first().getAttribute('aria-label'), /Um pedido leva até 20 itens/);
 		await tabB.evaluate((list) => localStorage.setItem('hotaru.cart', JSON.stringify(list)), twenty.slice(0, 5));
 		await tabA.page.waitForFunction(() => [...document.querySelectorAll('.cards-grid .quick-add')].every((button) => !button.disabled && button.textContent.trim() === 'Adicionar'));
 	});
